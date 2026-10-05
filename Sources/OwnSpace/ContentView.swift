@@ -2,9 +2,16 @@ import AppKit
 import OwnSpaceCore
 import SwiftUI
 
+/// What the sidebar can show.
+enum Pane: Hashable {
+    case junk(JunkCategory)
+    case uninstaller
+}
+
 struct ContentView: View {
     @Environment(AppModel.self) private var model
-    @State private var category: JunkCategory? = .userCaches
+    @State private var uninstaller = UninstallerModel()
+    @State private var pane: Pane? = .junk(.userCaches)
     @State private var confirming = false
     /// Collapsed, the sidebar keeps its icons instead of hiding.
     @AppStorage("sidebarCompact") private var compact = false
@@ -14,18 +21,36 @@ struct ContentView: View {
 
     var body: some View {
         NavigationSplitView(columnVisibility: $visibility) {
-            List(JunkCategory.allCases, selection: $category) { category in
-                row(category)
-                    .tag(category)
+            List(selection: $pane) {
+                Section {
+                    ForEach(JunkCategory.allCases) { category in
+                        row(
+                            title: category.title, symbol: category.symbol, tint: category.tint,
+                            size: model.hasScanned ? model.result.size(of: category).bytes : nil
+                        )
+                        .tag(Pane.junk(category))
+                    }
+                } header: {
+                    if !compact { Text("Clean Up") }
+                }
+                Section {
+                    row(title: "Uninstaller", symbol: UninstallerView.symbol, tint: UninstallerView.tint, size: nil)
+                        .tag(Pane.uninstaller)
+                } header: {
+                    if !compact { Text("Tools") }
+                }
             }
             .safeAreaInset(edge: .bottom) { summary }
             // The system button no longer fits beside the window controls once the sidebar is icons only.
             .toolbar(removing: compact ? .sidebarToggle : nil)
             .navigationSplitViewColumnWidth(min: compact ? 64 : 250, ideal: compact ? 64 : 260, max: compact ? 64 : 320)
         } detail: {
-            if let category {
+            switch pane {
+            case .junk(let category):
                 CategoryView(category: category, confirming: $confirming)
-            } else {
+            case .uninstaller:
+                UninstallerView(model: uninstaller)
+            case nil:
                 ContentUnavailableView("Pick a category", systemImage: "sidebar.left")
             }
         }
@@ -53,12 +78,14 @@ struct ContentView: View {
             }
             ToolbarItem {
                 Button {
-                    Task { await model.scan() }
+                    Task {
+                        if pane == .uninstaller { await uninstaller.load() } else { await model.scan() }
+                    }
                 } label: {
                     Label("Scan Again", systemImage: "arrow.clockwise")
                 }
-                .help("Scan again (⌘R)")
-                .disabled(model.isBusy)
+                .help(pane == .uninstaller ? "Reload apps" : "Scan again (⌘R)")
+                .disabled(model.isBusy || uninstaller.isLoading)
             }
         }
         .confirmationDialog(confirmTitle, isPresented: $confirming) {
@@ -77,12 +104,11 @@ struct ContentView: View {
         }
     }
 
-    private func row(_ category: JunkCategory) -> some View {
-        let size = model.hasScanned ? model.result.size(of: category).bytes : nil
-        return HStack(spacing: 10) {
-            SymbolTile(symbol: category.symbol, tint: category.tint, size: 22)
+    private func row(title: String, symbol: String, tint: Color, size: String?) -> some View {
+        HStack(spacing: 10) {
+            SymbolTile(symbol: symbol, tint: tint, size: 22)
             if !compact {
-                Text(category.title)
+                Text(title)
                 Spacer()
                 if let size {
                     Text(size)
@@ -94,7 +120,7 @@ struct ContentView: View {
         }
         .frame(maxWidth: .infinity, alignment: compact ? .center : .leading)
         .padding(.vertical, 2)
-        .help(compact ? [category.title, size].compactMap { $0 }.joined(separator: " · ") : "")
+        .help(compact ? [title, size].compactMap { $0 }.joined(separator: " · ") : "")
     }
 
     @ViewBuilder
