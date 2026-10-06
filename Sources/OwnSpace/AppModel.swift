@@ -31,6 +31,20 @@ final class AppModel {
         if on { selection.formUnion(urls) } else { selection.subtract(urls) }
     }
 
+    /// What Smart Scan cleans in one go: everything except the Trash, which only empties on purpose.
+    static let smartCategories: [JunkCategory] = [.userCaches, .logs, .xcode, .simulators, .packageCaches]
+
+    var smartItems: [CleanupItem] { result.items.filter { Self.smartCategories.contains($0.category) } }
+
+    func size(of categories: [JunkCategory]) -> Int64 {
+        categories.reduce(0) { $0 + result.size(of: $1) }
+    }
+
+    func cleanSmart() async {
+        selection = Set(smartItems.map(\.url))
+        await cleanSelected()
+    }
+
     func cleanSelected() async {
         let items = selectedItems
         isBusy = true

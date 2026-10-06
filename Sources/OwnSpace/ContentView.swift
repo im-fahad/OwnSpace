@@ -4,14 +4,31 @@ import SwiftUI
 
 /// What the sidebar can show.
 enum Pane: Hashable {
+    case smartScan
     case junk(JunkCategory)
     case uninstaller
+
+    var title: String {
+        switch self {
+        case .smartScan: "Smart Scan"
+        case .junk(let category): category.title
+        case .uninstaller: "Uninstaller"
+        }
+    }
+
+    var gradient: [Color] {
+        switch self {
+        case .smartScan: Palette.smartScan
+        case .junk(let category): category.gradient
+        case .uninstaller: Palette.uninstaller
+        }
+    }
 }
 
 struct ContentView: View {
     @Environment(AppModel.self) private var model
     @State private var uninstaller = UninstallerModel()
-    @State private var pane: Pane? = .junk(.userCaches)
+    @State private var pane: Pane? = .smartScan
     @State private var confirming = false
     /// Collapsed, the sidebar keeps its icons instead of hiding.
     @AppStorage("sidebarCompact") private var compact = false
@@ -19,42 +36,48 @@ struct ContentView: View {
     /// The window restores a narrow sidebar as hidden at launch; that is not the user clicking.
     @State private var launched = false
 
+    private static let cleanup: [JunkCategory] = [.userCaches, .logs, .trash]
+    private static let developer: [JunkCategory] = [.xcode, .simulators, .packageCaches]
+
     var body: some View {
         NavigationSplitView(columnVisibility: $visibility) {
             List(selection: $pane) {
+                row(title: "Smart Scan", symbol: "sparkles", tint: Palette.smartScan[0],
+                    size: model.hasScanned ? model.size(of: AppModel.smartCategories).bytes : nil)
+                    .tag(Pane.smartScan)
+                section("Cleanup", Self.cleanup)
+                section("Developer", Self.developer)
                 Section {
-                    ForEach(JunkCategory.allCases) { category in
-                        row(
-                            title: category.title, symbol: category.symbol, tint: category.tint,
-                            size: model.hasScanned ? model.result.size(of: category).bytes : nil
-                        )
-                        .tag(Pane.junk(category))
-                    }
-                } header: {
-                    if !compact { Text("Clean Up") }
-                }
-                Section {
-                    row(title: "Uninstaller", symbol: UninstallerView.symbol, tint: UninstallerView.tint, size: nil)
+                    row(title: "Uninstaller", symbol: UninstallerView.symbol, tint: Palette.uninstaller[0], size: nil)
                         .tag(Pane.uninstaller)
                 } header: {
-                    if !compact { Text("Tools") }
+                    if !compact { Text("Applications") }
                 }
             }
-            .safeAreaInset(edge: .bottom) { summary }
+            .scrollContentBackground(.hidden)
             // The system button no longer fits beside the window controls once the sidebar is icons only.
             .toolbar(removing: compact ? .sidebarToggle : nil)
-            .navigationSplitViewColumnWidth(min: compact ? 64 : 250, ideal: compact ? 64 : 260, max: compact ? 64 : 320)
+            .navigationSplitViewColumnWidth(min: compact ? 64 : 220, ideal: compact ? 64 : 230, max: compact ? 64 : 300)
         } detail: {
             switch pane {
+            case .smartScan, nil:
+                SmartScanView(pane: $pane)
             case .junk(let category):
                 CategoryView(category: category, confirming: $confirming)
             case .uninstaller:
                 UninstallerView(model: uninstaller)
-            case nil:
-                ContentUnavailableView("Pick a category", systemImage: "sidebar.left")
             }
         }
-        .background(TranslucentWindow().ignoresSafeArea())
+        .background {
+            ZStack {
+                TranslucentWindow()
+                PaneBackground(colors: (pane ?? .smartScan).gradient)
+            }
+            .ignoresSafeArea()
+        }
+        .navigationTitle((pane ?? .smartScan).title)
+        // White text on the colored backgrounds in light and dark mode alike.
+        .environment(\.colorScheme, .dark)
         // The sidebar button and ⌃⌘S would hide the sidebar; switch between icons and full width instead.
         .onChange(of: visibility) { _, newValue in
             guard newValue == .detailOnly else { return }
@@ -105,6 +128,18 @@ struct ContentView: View {
         }
     }
 
+    private func section(_ title: String, _ categories: [JunkCategory]) -> some View {
+        Section {
+            ForEach(categories) { category in
+                row(title: category.title, symbol: category.symbol, tint: category.tint,
+                    size: model.hasScanned ? model.result.size(of: category).bytes : nil)
+                    .tag(Pane.junk(category))
+            }
+        } header: {
+            if !compact { Text(title) }
+        }
+    }
+
     private func row(title: String, symbol: String, tint: Color, size: String?) -> some View {
         HStack(spacing: 10) {
             SymbolTile(symbol: symbol, tint: tint, size: 22)
@@ -124,64 +159,13 @@ struct ContentView: View {
         .help(compact ? [title, size].compactMap { $0 }.joined(separator: " · ") : "")
     }
 
-    @ViewBuilder
-    private var summary: some View {
-        if compact {
-            VStack(spacing: 8) {
-                if !model.result.unreadable.isEmpty {
-                    Button(action: openFullDiskAccess) {
-                        Image(systemName: "exclamationmark.lock.fill").foregroundStyle(.yellow)
-                    }
-                    .buttonStyle(.plain)
-                    .help("Some folders need Full Disk Access")
-                }
-                if model.isBusy {
-                    ProgressView().controlSize(.small)
-                } else {
-                    Text(model.hasScanned ? model.result.totalSize.bytes : "—")
-                        .font(.system(size: 10, weight: .semibold, design: .rounded))
-                        .monospacedDigit()
-                        .help("Found in total")
-                }
-            }
-            .padding(.vertical, 12)
-            .frame(maxWidth: .infinity)
-        } else {
-            fullSummary
-        }
-    }
-
-    private var fullSummary: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text("Found").font(.caption).foregroundStyle(.secondary)
-                Spacer()
-                if model.isBusy { ProgressView().controlSize(.mini) }
-            }
-            Text(model.hasScanned ? model.result.totalSize.bytes : "—")
-                .font(.system(.title, design: .rounded, weight: .semibold))
-                .monospacedDigit()
-                .contentTransition(.numericText())
-            if !model.result.unreadable.isEmpty {
-                Button("Some folders need Full Disk Access") { openFullDiskAccess() }
-                    .buttonStyle(.link)
-                    .font(.caption)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
-        .glassCard(cornerRadius: 18)
-        .padding(10)
-        .animation(.smooth, value: model.result.totalSize)
-    }
-
     private var confirmTitle: String {
         "Clean \(model.selection.count) item\(model.selection.count == 1 ? "" : "s")?"
     }
 
     private var confirmMessage: String {
         let permanent = model.selectedItems.contains { $0.category.deletesPermanently }
-        var text = "Items move to the Trash, so you can still put them back."
+        var text = "\(model.selectedSize.bytes) moves to the Trash, so you can still put it back."
         if permanent { text += " Items already in the Trash are deleted for good." }
         return text
     }
@@ -195,13 +179,15 @@ struct ContentView: View {
         }
         return parts.isEmpty ? "Nothing changed." : parts.joined(separator: "\n")
     }
-
-    private func openFullDiskAccess() {
-        let pane = "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles"
-        if let url = URL(string: pane) { NSWorkspace.shared.open(url) }
-    }
 }
 
+func openFullDiskAccess() {
+    let pane = "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles"
+    if let url = URL(string: pane) { NSWorkspace.shared.open(url) }
+}
+
+/// A category: the illustration and total on the left, the items on the right, the round
+/// Clean button centered below. Narrow windows stack the illustration above the list.
 struct CategoryView: View {
     @Environment(AppModel.self) private var model
     let category: JunkCategory
@@ -209,112 +195,102 @@ struct CategoryView: View {
 
     var body: some View {
         let items = model.result.items(in: category)
-        ZStack {
-            AmbientBackground(tint: category.tint)
-
-            if items.isEmpty {
-                // Pinned to the window's height: taller content would shift the whole window, sidebar included.
-                VStack(spacing: 0) {
-                    header(items)
-                        .padding(.top, 4)
-                    VStack(spacing: 10) {
-                        Image(systemName: model.hasScanned ? "checkmark.circle" : "magnifyingglass")
-                            .font(.system(size: 36, weight: .light))
-                        Text(model.hasScanned ? "Nothing to clean" : "Scanning…")
-                            .font(.title3.weight(.semibold))
+        GeometryReader { proxy in
+            let wide = proxy.size.width >= 760
+            VStack(spacing: 0) {
+                if items.isEmpty {
+                    hero(items, large: true)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if wide {
+                    HStack(spacing: 28) {
+                        hero(items, large: true)
+                            .frame(width: 260)
+                        list(items)
                     }
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            } else {
-                List {
-                    header(items)
-                        .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 12, trailing: 0))
-                        .listRowSeparator(.hidden)
-                        .listRowBackground(Color.clear)
-                    ForEach(items) { item in
-                        ItemRow(item: item)
-                            .listRowBackground(Color.clear)
+                    .padding(.horizontal, 28)
+                    .padding(.top, 12)
+                } else {
+                    VStack(spacing: 14) {
+                        hero(items, large: false)
+                        list(items)
                     }
+                    .padding(.horizontal, 20)
+                    .padding(.top, 12)
                 }
-                .scrollContentBackground(.hidden)
-                // Items scroll under the floating bar, which is where glass shows best.
-                .safeAreaInset(edge: .bottom) { actionBar(items) }
+                if !items.isEmpty { bottomBar(items) }
             }
         }
     }
 
-    private func header(_ items: [CleanupItem]) -> some View {
-        HStack(alignment: .center, spacing: 16) {
-            SymbolTile(symbol: category.symbol, tint: category.tint, size: 52)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(category.title).font(.title2.bold())
-                // Not fixedSize: measured at a tiny width while sizing the window, it grew tall
-                // enough to push the whole window's content, sidebar included, off screen.
-                Text(category.detail)
+    // Line limits, not fixedSize: text measured at a tiny width while the window sizes itself
+    // once grew tall enough to push the whole window's content off screen.
+    @ViewBuilder
+    private func hero(_ items: [CleanupItem], large: Bool) -> some View {
+        let total = Text(model.result.size(of: category).bytes)
+            .font(.system(size: large ? 44 : 30, weight: .light, design: .rounded))
+            .monospacedDigit()
+            .contentTransition(.numericText())
+        if large {
+            VStack(spacing: 14) {
+                HeroArt(symbol: category.symbol, colors: category.gradient, size: 140)
+                    .padding(.bottom, 6)
+                Text(category.title).font(.title.bold())
+                Text(items.isEmpty && model.hasScanned ? "Nothing to clean here." : category.detail)
+                    .font(.callout)
                     .foregroundStyle(.secondary)
-                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(3)
+                    .frame(maxWidth: 280)
+                if model.hasScanned {
+                    total
+                } else {
+                    ProgressView().controlSize(.small)
+                }
             }
-            Spacer(minLength: 12)
-            VStack(alignment: .trailing, spacing: 2) {
-                Text(model.result.size(of: category).bytes)
-                    .font(.system(.title, design: .rounded, weight: .semibold))
-                    .monospacedDigit()
-                    .contentTransition(.numericText())
-                Text("\(items.count) item\(items.count == 1 ? "" : "s")")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+        } else {
+            HStack(spacing: 16) {
+                HeroArt(symbol: category.symbol, colors: category.gradient, size: 64)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(category.title).font(.title2.bold())
+                    Text(category.detail).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                }
+                Spacer(minLength: 8)
+                total
             }
         }
-        .padding(18)
-        .glassCard(cornerRadius: 22, tint: category.tint)
-        .padding(.horizontal, 12)
-        .padding(.top, 8)
     }
 
-    private func actionBar(_ items: [CleanupItem]) -> some View {
+    private func list(_ items: [CleanupItem]) -> some View {
+        List(items) { item in
+            ItemRow(item: item)
+                .listRowBackground(Color.clear)
+        }
+        .scrollContentBackground(.hidden)
+        .glassCard(cornerRadius: 20)
+    }
+
+    private func bottomBar(_ items: [CleanupItem]) -> some View {
         let allSelected = items.allSatisfy { model.selection.contains($0.url) }
-        return GlassGroup(spacing: 10) {
-            HStack(spacing: 10) {
-                Button {
+        return ZStack {
+            HStack {
+                Button(allSelected ? "Deselect All" : "Select All") {
                     model.selectAll(in: category, !allSelected)
-                } label: {
-                    Label(allSelected ? "Deselect All" : "Select All",
-                          systemImage: allSelected ? "checkmark.circle.fill" : "circle")
-                        .padding(.horizontal, 4)
                 }
                 .glassButton()
-                .controlSize(.large)
-
                 Spacer()
-
-                if !model.selection.isEmpty {
-                    Text("\(model.selection.count) selected")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .transition(.opacity)
-                }
-
-                Button {
-                    confirming = true
-                } label: {
-                    Label(model.selection.isEmpty ? "Clean" : "Clean \(model.selectedSize.bytes)",
-                          systemImage: "sparkles")
-                        .padding(.horizontal, 6)
-                        .contentTransition(.numericText())
-                }
-                .glassButton(prominent: true)
-                .tint(category.tint)
-                .controlSize(.large)
-                .disabled(model.selection.isEmpty || model.isBusy)
-                .keyboardShortcut(.delete, modifiers: .command)
+                Text(model.selection.isEmpty ? "Nothing selected" : "\(model.selectedSize.bytes) selected")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
             }
-            .padding(10)
-            .glassCard(cornerRadius: 26)
+            RoundActionButton(title: "Clean", busy: model.isBusy, enabled: !model.selection.isEmpty) {
+                confirming = true
+            }
+            .keyboardShortcut(.delete, modifiers: .command)
         }
-        .padding(.horizontal, 16)
-        .padding(.bottom, 14)
+        .padding(.horizontal, 28)
+        .padding(.vertical, 6)
         .animation(.smooth, value: model.selection)
     }
 }
@@ -331,7 +307,7 @@ struct ItemRow: View {
             HStack(spacing: 12) {
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
-                    .foregroundStyle(selected ? AnyShapeStyle(item.category.tint) : AnyShapeStyle(.tertiary))
+                    .foregroundStyle(selected ? AnyShapeStyle(Color.white) : AnyShapeStyle(.tertiary))
                     .contentTransition(.symbolEffect(.replace))
                 Image(nsImage: NSWorkspace.shared.icon(forFile: item.url.path))
                     .resizable()

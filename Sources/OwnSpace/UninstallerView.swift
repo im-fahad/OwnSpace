@@ -12,18 +12,15 @@ struct UninstallerView: View {
     static let symbol = "xmark.app"
 
     var body: some View {
-        ZStack {
-            AmbientBackground(tint: Self.tint)
-            VStack(spacing: 12) {
-                header
-                HStack(spacing: 12) {
-                    appList
-                        .frame(width: 290)
-                    detail
-                }
-                .padding(.horizontal, 12)
-                .padding(.bottom, 12)
+        VStack(spacing: 12) {
+            header
+            HStack(spacing: 14) {
+                appList
+                    .frame(width: 290)
+                detail
             }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 16)
         }
         .task { if !model.hasLoaded { await model.load() } }
         .dropDestination(for: URL.self) { urls, _ in
@@ -55,7 +52,7 @@ struct UninstallerView: View {
 
     private var header: some View {
         HStack(spacing: 16) {
-            SymbolTile(symbol: Self.symbol, tint: Self.tint, size: 52)
+            HeroArt(symbol: Self.symbol, colors: Palette.uninstaller, size: 56)
             VStack(alignment: .leading, spacing: 4) {
                 Text("Uninstaller").font(.title2.bold())
                 Text("Remove apps along with the settings, caches and support files they leave behind.")
@@ -71,10 +68,8 @@ struct UninstallerView: View {
                 Text("apps").font(.caption).foregroundStyle(.secondary)
             }
         }
-        .padding(18)
-        .glassCard(cornerRadius: 22, tint: Self.tint)
-        .padding(.horizontal, 12)
-        .padding(.top, 12)
+        .padding(.horizontal, 24)
+        .padding(.top, 14)
     }
 
     // MARK: App list
@@ -209,34 +204,36 @@ struct UninstallerView: View {
     private func actionBar(_ app: InstalledApp) -> some View {
         let running = model.runningInstances
         let nothingChosen = !model.removeApp && model.chosen.isEmpty
-        return HStack(spacing: 10) {
-            if !running.isEmpty {
-                Label("\(app.name) is open", systemImage: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.yellow)
-                    .font(.callout)
-                Spacer()
-                Button("Quit \(app.name)") { running.forEach { $0.terminate() } }
-                    .glassButton()
-                    .controlSize(.large)
-            } else {
-                Spacer()
-                Button {
-                    confirming = true
-                } label: {
-                    Label(model.removeApp ? "Uninstall \(model.chosenSize.bytes)" : "Remove \(model.chosenSize.bytes)",
-                          systemImage: "trash")
-                        .padding(.horizontal, 6)
+        return ZStack {
+            HStack {
+                if !running.isEmpty {
+                    Label("\(app.name) is open", systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.yellow)
+                        .font(.callout)
+                    Spacer()
+                } else {
+                    Spacer()
+                    Text(model.chosenSize.bytes)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
                         .contentTransition(.numericText())
                 }
-                .glassButton(prominent: true)
-                .tint(.red)
-                .controlSize(.large)
-                .disabled(nothingChosen || model.isLoading || model.isLoadingLeftovers)
+            }
+            if running.isEmpty {
+                RoundActionButton(
+                    title: model.removeApp ? "Uninstall" : "Remove",
+                    busy: model.isLoading,
+                    enabled: !nothingChosen && !model.isLoadingLeftovers
+                ) {
+                    confirming = true
+                }
+            } else {
+                RoundActionButton(title: "Quit") { running.forEach { $0.terminate() } }
             }
         }
-        .padding(10)
-        .glassCard(cornerRadius: 24)
-        .padding(12)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 4)
     }
 
     private var confirmTitle: String {
@@ -291,7 +288,7 @@ private struct CheckRow: View {
             HStack(spacing: 12) {
                 Image(systemName: on ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
-                    .foregroundStyle(on ? AnyShapeStyle(Color.red) : AnyShapeStyle(.tertiary))
+                    .foregroundStyle(on ? AnyShapeStyle(Color.white) : AnyShapeStyle(.tertiary))
                     .contentTransition(.symbolEffect(.replace))
                 Image(nsImage: icon)
                     .resizable()

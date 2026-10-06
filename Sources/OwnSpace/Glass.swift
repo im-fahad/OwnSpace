@@ -26,20 +26,6 @@ extension View {
     }
 }
 
-/// Groups nearby glass shapes so they blend and morph together; a plain stack before macOS 26.
-struct GlassGroup<Content: View>: View {
-    var spacing: CGFloat = 12
-    @ViewBuilder var content: Content
-
-    var body: some View {
-        if #available(macOS 26, *) {
-            GlassEffectContainer(spacing: spacing) { content }
-        } else {
-            content
-        }
-    }
-}
-
 extension JunkCategory {
     var tint: Color {
         switch self {
@@ -53,25 +39,108 @@ extension JunkCategory {
     }
 }
 
-/// Soft colored light over the see-through window, so the glass above it has something to refract.
-struct AmbientBackground: View {
-    let tint: Color
+/// Each screen's two-stop gradient, deep enough for white text.
+enum Palette {
+    static let smartScan = [Color(red: 0.47, green: 0.36, blue: 0.86), Color(red: 0.20, green: 0.15, blue: 0.50)]
+    static let uninstaller = [Color(red: 0.36, green: 0.40, blue: 0.95), Color(red: 0.16, green: 0.15, blue: 0.45)]
+}
+
+extension JunkCategory {
+    var gradient: [Color] {
+        switch self {
+        case .userCaches: [Color(red: 0.24, green: 0.48, blue: 0.96), Color(red: 0.10, green: 0.22, blue: 0.55)]
+        case .logs: [Color(red: 0.62, green: 0.36, blue: 0.84), Color(red: 0.28, green: 0.15, blue: 0.48)]
+        case .xcode: [Color(red: 0.16, green: 0.66, blue: 0.80), Color(red: 0.06, green: 0.32, blue: 0.42)]
+        case .simulators: [Color(red: 0.18, green: 0.70, blue: 0.58), Color(red: 0.06, green: 0.34, blue: 0.30)]
+        case .packageCaches: [Color(red: 0.94, green: 0.52, blue: 0.30), Color(red: 0.55, green: 0.20, blue: 0.16)]
+        case .trash: [Color(red: 0.90, green: 0.34, blue: 0.47), Color(red: 0.50, green: 0.13, blue: 0.25)]
+        }
+    }
+}
+
+/// The window-filling gradient behind every screen, over the see-through window so a little of
+/// the desktop still shows. It blends to the next screen's colors when the selection changes.
+struct PaneBackground: View {
+    let colors: [Color]
 
     var body: some View {
         ZStack {
-            Circle()
-                .fill(tint.opacity(0.28))
-                .frame(width: 520, height: 520)
-                .blur(radius: 120)
-                .offset(x: 220, y: -200)
-            Circle()
-                .fill(tint.opacity(0.14))
-                .frame(width: 420, height: 420)
-                .blur(radius: 110)
-                .offset(x: -260, y: 240)
+            LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
+                .opacity(0.88)
+            RadialGradient(colors: [.white.opacity(0.16), .clear], center: .top, startRadius: 0, endRadius: 520)
         }
         .ignoresSafeArea()
-        .animation(.smooth(duration: 0.6), value: tint)
+        .animation(.smooth(duration: 0.5), value: colors)
+    }
+}
+
+/// The big round button centered at the bottom of a screen, with an optional progress ring.
+struct RoundActionButton: View {
+    let title: String
+    var busy = false
+    var enabled = true
+    let action: () -> Void
+    @State private var spin = false
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 84, height: 84)
+                .glassCard(cornerRadius: 42, interactive: true)
+                .overlay {
+                    Circle()
+                        .strokeBorder(.white.opacity(0.35), lineWidth: 2)
+                        .padding(-6)
+                }
+                .overlay {
+                    if busy {
+                        Circle()
+                            .trim(from: 0, to: 0.28)
+                            .stroke(.white, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                            .padding(-6)
+                            .rotationEffect(.degrees(spin ? 360 : 0))
+                            .onAppear {
+                                withAnimation(.linear(duration: 1).repeatForever(autoreverses: false)) { spin = true }
+                            }
+                            .onDisappear { spin = false }
+                    }
+                }
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled || busy)
+        .opacity(enabled || busy ? 1 : 0.5)
+        .padding(8)
+    }
+}
+
+/// A large glossy illustration: a gradient tile with a white symbol and a soft glow.
+struct HeroArt: View {
+    let symbol: String
+    let colors: [Color]
+    var size: CGFloat = 150
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
+                .fill(colors[0])
+                .overlay(
+                    RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
+                        .fill(LinearGradient(colors: [.white.opacity(0.3), .clear], startPoint: .top, endPoint: .bottom))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
+                        .strokeBorder(.white.opacity(0.35), lineWidth: 1)
+                )
+                .shadow(color: colors[1].opacity(0.6), radius: size * 0.16, y: size * 0.08)
+            Image(systemName: symbol)
+                .font(.system(size: size * 0.46, weight: .semibold))
+                .foregroundStyle(.white)
+                .shadow(color: .black.opacity(0.2), radius: 4, y: 2)
+        }
+        .frame(width: size, height: size)
     }
 }
 
