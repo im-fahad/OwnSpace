@@ -9,6 +9,7 @@ struct Sidebar: View {
     @Binding var pane: Pane?
     let compact: Bool
 
+    static let animation = Animation.smooth(duration: 0.3)
     static let fullWidth: CGFloat = 240
     /// Wide enough for the window's close, minimize and zoom buttons.
     static let compactWidth: CGFloat = 80

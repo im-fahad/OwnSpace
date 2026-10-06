@@ -48,6 +48,8 @@ struct ContentView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        // Tied to the value: a change to @AppStorage does not carry withAnimation's transaction.
+        .animation(Sidebar.animation, value: compact)
         .background {
             ZStack {
                 TranslucentWindow()
@@ -69,7 +71,11 @@ struct ContentView: View {
                 }
                 .help(compact ? "Expand sidebar (⌃⌘S)" : "Collapse sidebar (⌃⌘S)")
             }
-            ToolbarItem {
+            // With no title in the toolbar, a flexible space keeps Scan Again on the right.
+            if #available(macOS 26, *) {
+                ToolbarSpacer(.flexible)
+            }
+            ToolbarItem(placement: .primaryAction) {
                 Button {
                     Task {
                         if pane == .uninstaller { await uninstaller.load() } else { await model.scan() }
@@ -98,7 +104,7 @@ struct ContentView: View {
     }
 
     private func toggleSidebar() {
-        withAnimation(.smooth(duration: 0.3)) { compact.toggle() }
+        compact.toggle()
     }
     private var confirmTitle: String {
         "Clean \(model.selection.count) item\(model.selection.count == 1 ? "" : "s")?"

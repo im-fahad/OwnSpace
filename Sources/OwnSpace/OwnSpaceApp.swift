@@ -28,7 +28,7 @@ struct OwnSpaceApp: App {
             }
             CommandGroup(after: .sidebar) {
                 Button(sidebarCompact ? "Show Sidebar Titles" : "Show Sidebar Icons Only") {
-                    withAnimation(.smooth(duration: 0.3)) { sidebarCompact.toggle() }
+                    sidebarCompact.toggle()
                 }
                 .keyboardShortcut("s", modifiers: [.command, .control])
             }
