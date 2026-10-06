@@ -35,7 +35,9 @@ struct ContentView: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            Sidebar(pane: $pane, compact: compact)
+            Sidebar(pane: $pane, compact: compact, onToggle: toggleSidebar)
+                // Above the detail, so the handle on its edge is not covered.
+                .zIndex(1)
             Group {
                 switch pane {
                 case .smartScan, nil:
@@ -63,14 +65,6 @@ struct ContentView: View {
         // White text on the colored backgrounds in light and dark mode alike.
         .environment(\.colorScheme, .dark)
         .toolbar {
-            ToolbarItem(placement: .navigation) {
-                Button {
-                    toggleSidebar()
-                } label: {
-                    Label(compact ? "Show Sidebar Titles" : "Show Icons Only", systemImage: "sidebar.left")
-                }
-                .help(compact ? "Expand sidebar (⌃⌘S)" : "Collapse sidebar (⌃⌘S)")
-            }
             // The brand, centered; without the glass pill macOS 26 puts behind toolbar items.
             if #available(macOS 26, *) {
                 ToolbarItem(placement: .principal) { brand }

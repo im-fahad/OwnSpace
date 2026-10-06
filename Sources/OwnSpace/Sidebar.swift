@@ -8,6 +8,8 @@ struct Sidebar: View {
     @Environment(AppModel.self) private var model
     @Binding var pane: Pane?
     let compact: Bool
+    let onToggle: () -> Void
+    @State private var hovering = false
 
     static let animation = Animation.smooth(duration: 0.3)
     static let fullWidth: CGFloat = 240
@@ -34,6 +36,20 @@ struct Sidebar: View {
         .frame(width: compact ? Self.compactWidth : Self.fullWidth)
         .clipped()
         .background(Color.black.opacity(0.14).ignoresSafeArea())
+        // A faint edge line while the pointer is over the sidebar, with the handle on it.
+        .overlay(alignment: .trailing) {
+            Rectangle()
+                .fill(.white.opacity(hovering ? 0.18 : 0))
+                .frame(width: 1)
+                .ignoresSafeArea()
+        }
+        .overlay(alignment: .trailing) {
+            SidebarHandle(compact: compact, visible: hovering, action: onToggle)
+                .offset(x: SidebarHandle.size / 2)
+        }
+        .onHover { inside in
+            withAnimation(.easeOut(duration: 0.18)) { hovering = inside }
+        }
     }
 
     @ViewBuilder
@@ -100,5 +116,35 @@ struct Sidebar: View {
         }
         .buttonStyle(.plain)
         .help(compact ? [title, size].compactMap { $0 }.joined(separator: " · ") : "")
+    }
+}
+
+/// The round chevron on the sidebar's edge: it fades in on hover and points the way the sidebar will go.
+struct SidebarHandle: View {
+    static let size: CGFloat = 26
+    let compact: Bool
+    let visible: Bool
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "chevron.left")
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(.white.opacity(0.9))
+                .rotationEffect(.degrees(compact ? 180 : 0))
+                .frame(width: Self.size, height: Self.size)
+                .glassCard(cornerRadius: Self.size / 2, interactive: true)
+                .scaleEffect(hovering ? 1.12 : 1)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        // Hovering the half that sticks out past the sidebar keeps it shown.
+        .opacity(visible || hovering ? 1 : 0)
+        .onHover { inside in
+            withAnimation(.easeOut(duration: 0.15)) { hovering = inside }
+        }
+        .help(compact ? "Expand sidebar (⌃⌘S)" : "Collapse sidebar (⌃⌘S)")
+        .accessibilityLabel(compact ? "Expand sidebar" : "Collapse sidebar")
     }
 }
