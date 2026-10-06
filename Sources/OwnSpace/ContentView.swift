@@ -71,6 +71,13 @@ struct ContentView: View {
                 }
                 .help(compact ? "Expand sidebar (⌃⌘S)" : "Collapse sidebar (⌃⌘S)")
             }
+            // The brand, centered; without the glass pill macOS 26 puts behind toolbar items.
+            if #available(macOS 26, *) {
+                ToolbarItem(placement: .principal) { brand }
+                    .sharedBackgroundVisibility(.hidden)
+            } else {
+                ToolbarItem(placement: .principal) { brand }
+            }
             // With no title in the toolbar, a flexible space keeps Scan Again on the right.
             if #available(macOS 26, *) {
                 ToolbarSpacer(.flexible)
@@ -101,6 +108,12 @@ struct ContentView: View {
         } message: { clean in
             Text(cleanMessage(clean))
         }
+    }
+
+    private var brand: some View {
+        Text("OwnSpace")
+            .font(.system(size: 14, weight: .semibold))
+            .foregroundStyle(.primary)
     }
 
     private func toggleSidebar() {
