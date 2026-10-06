@@ -1,3 +1,4 @@
+import AppKit
 import OwnSpaceCore
 import SwiftUI
 
@@ -52,20 +53,19 @@ extension JunkCategory {
     }
 }
 
-/// Soft colored light behind the content, so the glass above it has something to refract.
+/// Soft colored light over the see-through window, so the glass above it has something to refract.
 struct AmbientBackground: View {
     let tint: Color
 
     var body: some View {
         ZStack {
-            Rectangle().fill(.background)
             Circle()
-                .fill(tint.opacity(0.35))
+                .fill(tint.opacity(0.28))
                 .frame(width: 520, height: 520)
                 .blur(radius: 120)
                 .offset(x: 220, y: -200)
             Circle()
-                .fill(tint.opacity(0.18))
+                .fill(tint.opacity(0.14))
                 .frame(width: 420, height: 420)
                 .blur(radius: 110)
                 .offset(x: -260, y: 240)
@@ -88,4 +88,22 @@ struct SymbolTile: View {
             .frame(width: size, height: size)
             .background(tint.gradient, in: RoundedRectangle(cornerRadius: size * 0.28, style: .continuous))
     }
+}
+
+/// Makes the window see-through: the desktop and windows behind it show, blurred.
+struct TranslucentWindow: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.material = .underWindowBackground
+        view.blendingMode = .behindWindow
+        view.state = .followsWindowActiveState
+        DispatchQueue.main.async {
+            guard let window = view.window else { return }
+            window.isOpaque = false
+            window.backgroundColor = .clear
+        }
+        return view
+    }
+
+    func updateNSView(_ nsView: NSVisualEffectView, context: Context) {}
 }

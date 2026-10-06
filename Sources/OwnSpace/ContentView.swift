@@ -54,6 +54,7 @@ struct ContentView: View {
                 ContentUnavailableView("Pick a category", systemImage: "sidebar.left")
             }
         }
+        .background(TranslucentWindow().ignoresSafeArea())
         // The sidebar button and ⌃⌘S would hide the sidebar; switch between icons and full width instead.
         .onChange(of: visibility) { _, newValue in
             guard newValue == .detailOnly else { return }
