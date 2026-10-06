@@ -176,3 +176,15 @@ struct TranslucentWindow: NSViewRepresentable {
 
     func updateNSView(_ nsView: NSVisualEffectView, context: Context) {}
 }
+
+extension View {
+    /// Keeps the window title for the Window menu but leaves it out of the toolbar (macOS 15 and later).
+    @ViewBuilder
+    func hidingToolbarTitle() -> some View {
+        if #available(macOS 15, *) {
+            toolbar(removing: .title)
+        } else {
+            self
+        }
+    }
+}

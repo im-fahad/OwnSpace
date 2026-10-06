@@ -4,6 +4,7 @@ import SwiftUI
 @main
 struct OwnSpaceApp: App {
     @State private var model = AppModel()
+    @AppStorage("sidebarCompact") private var sidebarCompact = false
 
     init() {
         // Run straight from `swift run` there is no bundle, so ask for a Dock icon and focus explicitly.
@@ -24,6 +25,12 @@ struct OwnSpaceApp: App {
                 Button("Scan Again") { Task { await model.scan() } }
                     .keyboardShortcut("r")
                     .disabled(model.isBusy)
+            }
+            CommandGroup(after: .sidebar) {
+                Button(sidebarCompact ? "Show Sidebar Titles" : "Show Sidebar Icons Only") {
+                    withAnimation(.smooth(duration: 0.3)) { sidebarCompact.toggle() }
+                }
+                .keyboardShortcut("s", modifiers: [.command, .control])
             }
         }
     }

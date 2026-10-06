@@ -32,41 +32,21 @@ struct ContentView: View {
     @State private var confirming = false
     /// Collapsed, the sidebar keeps its icons instead of hiding.
     @AppStorage("sidebarCompact") private var compact = false
-    @State private var visibility: NavigationSplitViewVisibility = .all
-    /// The window restores a narrow sidebar as hidden at launch; that is not the user clicking.
-    @State private var launched = false
-
-    private static let cleanup: [JunkCategory] = [.userCaches, .logs, .trash]
-    private static let developer: [JunkCategory] = [.xcode, .simulators, .packageCaches]
 
     var body: some View {
-        NavigationSplitView(columnVisibility: $visibility) {
-            List(selection: $pane) {
-                row(title: "Smart Scan", symbol: "sparkles", tint: Palette.smartScan[0],
-                    size: model.hasScanned ? model.size(of: AppModel.smartCategories).bytes : nil)
-                    .tag(Pane.smartScan)
-                section("Cleanup", Self.cleanup)
-                section("Developer", Self.developer)
-                Section {
-                    row(title: "Uninstaller", symbol: UninstallerView.symbol, tint: Palette.uninstaller[0], size: nil)
-                        .tag(Pane.uninstaller)
-                } header: {
-                    if !compact { Text("Applications") }
+        HStack(spacing: 0) {
+            Sidebar(pane: $pane, compact: compact)
+            Group {
+                switch pane {
+                case .smartScan, nil:
+                    SmartScanView(pane: $pane)
+                case .junk(let category):
+                    CategoryView(category: category, confirming: $confirming)
+                case .uninstaller:
+                    UninstallerView(model: uninstaller)
                 }
             }
-            .scrollContentBackground(.hidden)
-            // The system button no longer fits beside the window controls once the sidebar is icons only.
-            .toolbar(removing: compact ? .sidebarToggle : nil)
-            .navigationSplitViewColumnWidth(min: compact ? 64 : 220, ideal: compact ? 64 : 230, max: compact ? 64 : 300)
-        } detail: {
-            switch pane {
-            case .smartScan, nil:
-                SmartScanView(pane: $pane)
-            case .junk(let category):
-                CategoryView(category: category, confirming: $confirming)
-            case .uninstaller:
-                UninstallerView(model: uninstaller)
-            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .background {
             ZStack {
@@ -76,29 +56,18 @@ struct ContentView: View {
             .ignoresSafeArea()
         }
         .navigationTitle((pane ?? .smartScan).title)
+        // Without a split view the toolbar title would sit over the sidebar; each screen has its own heading.
+        .hidingToolbarTitle()
         // White text on the colored backgrounds in light and dark mode alike.
         .environment(\.colorScheme, .dark)
-        // The sidebar button and ⌃⌘S would hide the sidebar; switch between icons and full width instead.
-        .onChange(of: visibility) { _, newValue in
-            guard newValue == .detailOnly else { return }
-            visibility = .all
-            guard launched else { return }
-            withAnimation(.smooth) { compact.toggle() }
-        }
-        .task {
-            try? await Task.sleep(for: .seconds(1))
-            launched = true
-        }
         .toolbar {
-            if compact {
-                ToolbarItem(placement: .navigation) {
-                    Button {
-                        withAnimation(.smooth) { compact = false }
-                    } label: {
-                        Label("Show Sidebar Titles", systemImage: "sidebar.left")
-                    }
-                    .help("Expand sidebar (⌃⌘S)")
+            ToolbarItem(placement: .navigation) {
+                Button {
+                    toggleSidebar()
+                } label: {
+                    Label(compact ? "Show Sidebar Titles" : "Show Icons Only", systemImage: "sidebar.left")
                 }
+                .help(compact ? "Expand sidebar (⌃⌘S)" : "Collapse sidebar (⌃⌘S)")
             }
             ToolbarItem {
                 Button {
@@ -128,37 +97,9 @@ struct ContentView: View {
         }
     }
 
-    private func section(_ title: String, _ categories: [JunkCategory]) -> some View {
-        Section {
-            ForEach(categories) { category in
-                row(title: category.title, symbol: category.symbol, tint: category.tint,
-                    size: model.hasScanned ? model.result.size(of: category).bytes : nil)
-                    .tag(Pane.junk(category))
-            }
-        } header: {
-            if !compact { Text(title) }
-        }
+    private func toggleSidebar() {
+        withAnimation(.smooth(duration: 0.3)) { compact.toggle() }
     }
-
-    private func row(title: String, symbol: String, tint: Color, size: String?) -> some View {
-        HStack(spacing: 10) {
-            SymbolTile(symbol: symbol, tint: tint, size: 22)
-            if !compact {
-                Text(title)
-                Spacer()
-                if let size {
-                    Text(size)
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .monospacedDigit()
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: compact ? .center : .leading)
-        .padding(.vertical, 2)
-        .help(compact ? [title, size].compactMap { $0 }.joined(separator: " · ") : "")
-    }
-
     private var confirmTitle: String {
         "Clean \(model.selection.count) item\(model.selection.count == 1 ? "" : "s")?"
     }
