@@ -95,6 +95,22 @@ public enum OrganizePlanner {
         }
     }
 
+    /// A folder for each phone or camera, each app such as WhatsApp or Facebook, Screenshots,
+    /// AirDrop and Downloaded. Works for any file, not only photos.
+    public static func bySource(
+        _ items: [MediaInfo],
+        into root: URL,
+        videosSeparately: Bool,
+        kind: FileOperationKind
+    ) -> [PlannedOperation] {
+        let root = FolderScanner.canonicalURL(root)
+        return items.compactMap { item in
+            var folders = [item.source.folderName]
+            if videosSeparately, item.kind == .video { folders.insert(videosFolder, at: 0) }
+            return operation(item.file, root: root, folders: folders, kind: kind)
+        }
+    }
+
     public static func byType(_ files: [ScannedFile], into root: URL, kind: FileOperationKind) -> [PlannedOperation] {
         let root = FolderScanner.canonicalURL(root)
         return files.compactMap { operation($0, root: root, folders: [FileCategory.of($0.url).rawValue], kind: kind) }

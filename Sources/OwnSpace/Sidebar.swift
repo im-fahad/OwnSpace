@@ -34,6 +34,7 @@ struct Sidebar: View {
                     size: duplicates.reclaimable > 0 ? duplicates.reclaimable.bytes : nil)
                 header("Organize")
                 row(.photos, title: "Photos by Date", symbol: PhotosView.symbol, tint: Palette.photos[0], size: nil)
+                row(.sources, title: "By Source", symbol: SourcesView.symbol, tint: Palette.sources[0], size: nil)
                 row(.people, title: "People", symbol: PeopleView.symbol, tint: Palette.people[0], size: nil)
                 row(.fileTypes, title: "File Types", symbol: FileTypesView.symbol, tint: Palette.fileTypes[0], size: nil)
                 header("Activity")

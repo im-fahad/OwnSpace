@@ -47,6 +47,7 @@ enum Palette {
     static let photos = [Color(red: 0.26, green: 0.68, blue: 0.44), Color(red: 0.08, green: 0.33, blue: 0.22)]
     static let people = [Color(red: 0.86, green: 0.36, blue: 0.66), Color(red: 0.42, green: 0.12, blue: 0.34)]
     static let fileTypes = [Color(red: 0.36, green: 0.54, blue: 0.80), Color(red: 0.13, green: 0.23, blue: 0.40)]
+    static let sources = [Color(red: 0.54, green: 0.66, blue: 0.20), Color(red: 0.22, green: 0.31, blue: 0.07)]
     static let history = [Color(red: 0.47, green: 0.49, blue: 0.60), Color(red: 0.18, green: 0.19, blue: 0.27)]
 }
 

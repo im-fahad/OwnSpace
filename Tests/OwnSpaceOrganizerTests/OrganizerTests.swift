@@ -23,8 +23,10 @@ private func write(_ text: String, to url: URL) throws -> URL { try write(Data(t
 
 private func exists(_ url: URL) -> Bool { FileManager.default.fileExists(atPath: url.path) }
 
-/// A tiny JPEG carrying a capture date and camera in its EXIF data.
-private func writePhoto(to url: URL, taken: String?, make: String? = nil, model: String? = nil) throws {
+/// A tiny JPEG carrying a capture date and camera in its EXIF data, and any other `properties`.
+private func writePhoto(
+    to url: URL, taken: String?, make: String? = nil, model: String? = nil, properties extra: [CFString: Any] = [:]
+) throws {
     try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
     let context = try #require(CGContext(
         data: nil, width: 64, height: 48, bitsPerComponent: 8, bytesPerRow: 0,
@@ -37,6 +39,7 @@ private func writePhoto(to url: URL, taken: String?, make: String? = nil, model:
     var properties: [CFString: Any] = [:]
     if let taken { properties[kCGImagePropertyExifDictionary] = [kCGImagePropertyExifDateTimeOriginal: taken] }
     if let make, let model { properties[kCGImagePropertyTIFFDictionary] = [kCGImagePropertyTIFFMake: make, kCGImagePropertyTIFFModel: model] }
+    properties.merge(extra) { $1 }
     CGImageDestinationAddImage(destination, image, properties as CFDictionary)
     #expect(CGImageDestinationFinalize(destination))
 }
@@ -242,6 +245,128 @@ private func writePhoto(to url: URL, taken: String?, make: String? = nil, model:
     #expect(MediaMetadataReader.cameraName(make: "NIKON CORPORATION", model: "NIKON D750") == "NIKON D750")
     #expect(MediaMetadataReader.cameraName(make: "Apple", model: "iPhone 15 Pro") == "Apple iPhone 15 Pro")
     #expect(MediaMetadataReader.cameraName(make: nil, model: nil) == nil)
+}
+
+// MARK: Sources
+
+/// Sets an extended attribute the way macOS does when a file arrives.
+private func setAttribute(_ name: String, _ data: Data, on url: URL) {
+    let result = data.withUnsafeBytes { setxattr(url.path, name, $0.baseAddress, data.count, 0, 0) }
+    #expect(result == 0)
+}
+
+private func plist(_ value: Any) throws -> Data {
+    try PropertyListSerialization.data(fromPropertyList: value, format: .binary, options: 0)
+}
+
+@Test func recognizesTheNamesAppsGiveTheirFiles() {
+    let cases: [(String, FileSource)] = [
+        ("IMG-20240315-WA0001.jpg", .app("WhatsApp")),
+        ("VID-20240315-WA0012(1).mp4", .app("WhatsApp")),
+        ("DOC-20240315-WA0003.pdf", .app("WhatsApp")),
+        ("WhatsApp Image 2024-03-15 at 10.30.00.jpeg", .app("WhatsApp")),
+        ("FB_IMG_1710495000000.jpg", .app("Facebook")),
+        ("434343434_1234567890123456_7890123456789012345_n.jpg", .app("Facebook")),
+        ("received_1234567890123456.jpeg", .app("Messenger")),
+        ("photo_2024-03-15_10-30-00.jpg", .app("Telegram")),
+        ("Snapchat-1234567890.jpg", .app("Snapchat")),
+        ("signal-2024-03-15-103000.jpg", .app("Signal")),
+        ("Screenshot 2024-03-15 at 10.30.00.png", .screenshot),
+        ("Screenshot_20240315-103000.png", .screenshot),
+        ("Screen Recording 2024-03-15 at 10.30.00.mov", .screenRecording),
+        ("RPReplay_Final1710495000.MP4", .screenRecording),
+        ("IMG_0001.JPG", .unknown),
+        ("holiday.jpg", .unknown),
+    ]
+    for (name, expected) in cases {
+        #expect(SourceDetector.source(of: SourceClues(fileName: name)) == expected, "\(name)")
+    }
+}
+
+@Test func anAppBeatsTheCameraAndTheCameraBeatsHowItArrived() {
+    // Sent over WhatsApp but kept the sender's camera: it came from WhatsApp.
+    #expect(SourceDetector.source(of: SourceClues(fileName: "a.jpg", camera: "Samsung SM-S918B", quarantineAgent: "WhatsApp")) == .app("WhatsApp"))
+    // AirDropped or downloaded from the user's own phone: the phone took it.
+    #expect(SourceDetector.source(of: SourceClues(fileName: "a.jpg", camera: "Apple iPhone 15", quarantineAgent: "sharingd")) == .camera("Apple iPhone 15"))
+    #expect(SourceDetector.source(of: SourceClues(fileName: "a.jpg", camera: "Apple iPhone 15", whereFroms: ["https://drive.example.com/x"])) == .camera("Apple iPhone 15"))
+    // Without a camera, how it arrived decides.
+    #expect(SourceDetector.source(of: SourceClues(fileName: "a.jpg", quarantineAgent: "sharingd")) == .airDrop)
+    #expect(SourceDetector.source(of: SourceClues(fileName: "a.pdf", whereFroms: ["https://example.com/a.pdf", "https://example.com/"])) == .downloaded)
+    #expect(SourceDetector.source(of: SourceClues(fileName: "a.zip", quarantineAgent: "Google Chrome")) == .downloaded)
+    // A screenshot stays a screenshot, whatever else it carries.
+    #expect(SourceDetector.source(of: SourceClues(fileName: "IMG_0002.PNG", camera: "Apple iPhone 15", userComment: "Screenshot")) == .screenshot)
+}
+
+@Test func theWebPageNamesTheSiteBeforeItsServers() {
+    let instagram = SourceClues(fileName: "a.jpg", whereFroms: ["https://scontent.xx.fbcdn.net/v/a.jpg", "https://www.instagram.com/"])
+    #expect(SourceDetector.source(of: instagram) == .app("Instagram"))
+    let facebook = SourceClues(fileName: "a.jpg", whereFroms: ["https://scontent.xx.fbcdn.net/v/a.jpg"])
+    #expect(SourceDetector.source(of: facebook) == .app("Facebook"))
+    // "notfacebook.com" isn't Facebook.
+    #expect(SourceDetector.source(of: SourceClues(fileName: "a.jpg", whereFroms: ["https://notfacebook.com/a.jpg"])) == .downloaded)
+    #expect(SourceDetector.source(of: SourceClues(fileName: "a.pdf", whereFroms: ["someone@example.com", "Invoice", "message:%3Cid@example.com%3E"])) == .app("Mail"))
+}
+
+@Test func anAppNotKnownToSaveFilesSaysNothing() {
+    // Preview marks the screenshots it edits.
+    #expect(SourceDetector.source(of: SourceClues(fileName: "edited.jpg", quarantineAgent: "Preview")) == .unknown)
+    #expect(SourceDetector.quarantineAgent("0083;65f41a2b;Safari;1D6C") == "Safari")
+    #expect(SourceDetector.quarantineAgent("0083;65f41a2b;;") == nil)
+}
+
+@Test func readsWhatMacOSNotedWhenAFileArrived() async throws {
+    let root = try makeFolder()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let chat = try write("pdf", to: root.appending(path: "notes.pdf"))
+    setAttribute("com.apple.quarantine", Data("0083;65f41a2b;WhatsApp;".utf8), on: chat)
+    let shot = try write("png", to: root.appending(path: "Bildschirmfoto.png"))
+    setAttribute("com.apple.metadata:kMDItemIsScreenCapture", try plist(true), on: shot)
+    let download = try write("zip", to: root.appending(path: "tool.zip"))
+    setAttribute("com.apple.metadata:kMDItemWhereFroms", try plist(["https://example.com/tool.zip", "https://example.com/"]), on: download)
+    try write("txt", to: root.appending(path: "mine.txt"))
+
+    let items = try await MediaMetadataReader.read(try FolderScanner.scan([root]))
+    let sources = Dictionary(uniqueKeysWithValues: items.map { ($0.file.name, $0.source) })
+
+    #expect(sources == ["notes.pdf": .app("WhatsApp"), "Bildschirmfoto.png": .screenshot, "tool.zip": .downloaded, "mine.txt": .unknown])
+}
+
+@Test func readsTheMarkFacebookLeavesInAPhoto() async throws {
+    let root = try makeFolder()
+    defer { try? FileManager.default.removeItem(at: root) }
+    try writePhoto(to: root.appending(path: "a.jpg"), taken: nil, properties: [
+        kCGImagePropertyIPTCDictionary: [kCGImagePropertyIPTCSpecialInstructions: "FBMD0a000a6d0300004b0e0000"],
+    ])
+    try writePhoto(to: root.appending(path: "b.jpg"), taken: "2024:03:15 10:30:00", make: "Apple", model: "iPhone 15 Pro")
+
+    let items = try await MediaMetadataReader.read(try FolderScanner.scan([root]))
+    let sources = Dictionary(uniqueKeysWithValues: items.map { ($0.file.name, $0.source) })
+
+    #expect(sources == ["a.jpg": .app("Facebook"), "b.jpg": .camera("Apple iPhone 15 Pro")])
+}
+
+@Test func organizingBySourceTwiceChangesNothingTheSecondTime() async throws {
+    let root = try makeFolder()
+    defer { try? FileManager.default.removeItem(at: root) }
+    try writePhoto(to: root.appending(path: "IMG_0001.jpg"), taken: "2024:03:15 10:30:00", make: "Apple", model: "iPhone 15 Pro")
+    try writePhoto(to: root.appending(path: "trip/IMG-20240315-WA0001.jpg"), taken: nil)
+    try writePhoto(to: root.appending(path: "Screenshot 2024-03-15 at 10.30.00.png"), taken: nil)
+    let download = try write("pdf", to: root.appending(path: "manual.pdf"))
+    setAttribute("com.apple.metadata:kMDItemWhereFroms", try plist(["https://example.com/manual.pdf"]), on: download)
+    try write("txt", to: root.appending(path: "mine.txt"))
+
+    func plan() async throws -> [PlannedOperation] {
+        let items = try await MediaMetadataReader.read(try FolderScanner.scan([root]))
+        return OrganizePlanner.bySource(items, into: root, videosSeparately: false, kind: .move)
+    }
+
+    let first = try await plan()
+    #expect(Set(first.map(\.group)) == ["Apple iPhone 15 Pro", "WhatsApp", "Screenshots", "Downloaded", "Unknown Source"])
+    #expect(FileOperationExecutor.execute(first, title: "Source").failures.isEmpty)
+    #expect(exists(root.appending(path: "WhatsApp/IMG-20240315-WA0001.jpg")))
+    // Moving kept what macOS noted, so the download is still known as one.
+    #expect(exists(root.appending(path: "Downloaded/manual.pdf")))
+    #expect(try await plan().isEmpty)
 }
 
 // MARK: People and types

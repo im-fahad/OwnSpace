@@ -2,7 +2,7 @@ import AVFoundation
 import Foundation
 import ImageIO
 
-/// What a photo or video says about itself.
+/// What a photo or video says about itself. Any other file only says where it came from.
 public struct MediaInfo: Identifiable, Sendable {
     public var id: URL { file.url }
     public let file: ScannedFile
@@ -11,12 +11,15 @@ public struct MediaInfo: Identifiable, Sendable {
     public let captureDate: Date?
     /// Such as "Apple iPhone 15 Pro" or "Canon EOS R5".
     public let camera: String?
+    /// The camera that took it, or the app or download it came from.
+    public let source: FileSource
 
-    public init(file: ScannedFile, kind: MediaKind, captureDate: Date?, camera: String?) {
+    public init(file: ScannedFile, kind: MediaKind, captureDate: Date?, camera: String?, source: FileSource = .unknown) {
         self.file = file
         self.kind = kind
         self.captureDate = captureDate
         self.camera = camera
+        self.source = source
     }
 }
 
@@ -37,28 +40,36 @@ public enum MediaMetadataReader {
     }
 
     public static func read(_ file: ScannedFile) async -> MediaInfo {
+        var clues = SourceDetector.systemClues(for: file.url)
         switch FileKinds.mediaKind(of: file.url) {
         case .image:
-            let (date, camera) = imageMetadata(file.url)
-            return MediaInfo(file: file, kind: .image, captureDate: date, camera: camera)
+            let (date, camera) = imageMetadata(file.url, clues: &clues)
+            return MediaInfo(file: file, kind: .image, captureDate: date, camera: camera, source: SourceDetector.source(of: clues))
         case .video:
             let (date, camera) = await videoMetadata(file.url)
-            return MediaInfo(file: file, kind: .video, captureDate: date, camera: camera)
+            clues.camera = camera
+            return MediaInfo(file: file, kind: .video, captureDate: date, camera: camera, source: SourceDetector.source(of: clues))
         case .other:
-            return MediaInfo(file: file, kind: .other, captureDate: nil, camera: nil)
+            return MediaInfo(file: file, kind: .other, captureDate: nil, camera: nil, source: SourceDetector.source(of: clues))
         }
     }
 
-    static func imageMetadata(_ url: URL) -> (Date?, String?) {
+    /// The date taken and the camera, and on the way what the photo says about where it came from.
+    static func imageMetadata(_ url: URL, clues: inout SourceClues) -> (Date?, String?) {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
               let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
         else { return (nil, nil) }
         let exif = properties[kCGImagePropertyExifDictionary] as? [CFString: Any]
         let tiff = properties[kCGImagePropertyTIFFDictionary] as? [CFString: Any]
+        let iptc = properties[kCGImagePropertyIPTCDictionary] as? [CFString: Any]
         let text = exif?[kCGImagePropertyExifDateTimeOriginal] as? String
             ?? exif?[kCGImagePropertyExifDateTimeDigitized] as? String
             ?? tiff?[kCGImagePropertyTIFFDateTime] as? String
         let camera = cameraName(make: tiff?[kCGImagePropertyTIFFMake] as? String, model: tiff?[kCGImagePropertyTIFFModel] as? String)
+        clues.camera = camera
+        clues.software = tiff?[kCGImagePropertyTIFFSoftware] as? String
+        clues.userComment = exif?[kCGImagePropertyExifUserComment] as? String
+        clues.iptcInstructions = iptc?[kCGImagePropertyIPTCSpecialInstructions] as? String
         return (text.flatMap(parseExifDate), camera)
     }
 

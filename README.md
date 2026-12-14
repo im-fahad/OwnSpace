@@ -28,6 +28,7 @@ These work only in folders you choose, on your Mac or on an external drive.
 |---|---|
 | Duplicates | Finds files with the same contents, even under different names and across drives. Keeps one copy of each (the oldest, the newest, the shortest path, or the one in a folder you prefer) and moves the rest into a `_Duplicates` folder, moves them to the Trash, or deletes them for good. |
 | Photos by Date | Files photos and videos into folders such as `2024/03 March` by the date they were taken, read from the photo itself, or into a folder per camera. |
+| By Source | Files photos, or any files, into a folder for where they came from: the phone or camera that took them, WhatsApp, Facebook, Messenger, Telegram, Screenshots, AirDrop or Downloaded. It reads the photo itself, the names apps give their files, and what macOS noted when the file arrived. |
 | People | Finds faces with Apple's Vision framework, on your Mac, and groups the ones that look alike. Name the people you want, join groups by giving them the same name, take out faces that don't belong, then file each person's photos into `People/<Name>`. Grouping is approximate, so check each person before filing. |
 | File Types | Tidies a folder such as Downloads into Documents, Images, Installers, Archives and more. |
 | History | Lists every change these screens made, with Undo. |

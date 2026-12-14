@@ -9,6 +9,7 @@ enum Pane: Hashable {
     case uninstaller
     case duplicates
     case photos
+    case sources
     case people
     case fileTypes
     case history
@@ -20,6 +21,7 @@ enum Pane: Hashable {
         case .uninstaller: "Uninstaller"
         case .duplicates: "Duplicates"
         case .photos: "Photos by Date"
+        case .sources: "By Source"
         case .people: "People"
         case .fileTypes: "File Types"
         case .history: "History"
@@ -33,6 +35,7 @@ enum Pane: Hashable {
         case .uninstaller: Palette.uninstaller
         case .duplicates: Palette.duplicates
         case .photos: Palette.photos
+        case .sources: Palette.sources
         case .people: Palette.people
         case .fileTypes: Palette.fileTypes
         case .history: Palette.history
@@ -46,6 +49,7 @@ struct ContentView: View {
     @State private var activity = ActivityModel()
     @State private var duplicates = DuplicatesModel()
     @State private var photos = PhotosModel()
+    @State private var bySource = SourcesModel()
     @State private var people = PeopleModel()
     @State private var fileTypes = FileTypesModel()
     @State private var pane: Pane? = .smartScan
@@ -70,6 +74,8 @@ struct ContentView: View {
                     DuplicatesView(model: duplicates)
                 case .photos:
                     PhotosView(model: photos)
+                case .sources:
+                    SourcesView(model: bySource)
                 case .people:
                     PeopleView(model: people)
                 case .fileTypes:
@@ -91,6 +97,7 @@ struct ContentView: View {
         .onChange(of: activity.changes) {
             if pane != .duplicates { duplicates.invalidate() }
             if pane != .photos { photos.invalidate() }
+            if pane != .sources { bySource.invalidate() }
             if pane != .people { people.invalidate() }
             if pane != .fileTypes { fileTypes.invalidate() }
         }
@@ -169,6 +176,7 @@ struct ContentView: View {
         case .uninstaller: Task { await uninstaller.load() }
         case .duplicates: duplicates.scan()
         case .photos: photos.scan()
+        case .sources: bySource.scan()
         case .people: people.scan()
         case .fileTypes: fileTypes.scan()
         case .history: break
@@ -182,6 +190,7 @@ struct ContentView: View {
         case .uninstaller: uninstaller.isLoading
         case .duplicates: !duplicates.canScan || !duplicates.hasScanned
         case .photos: !photos.canScan || !photos.hasScanned
+        case .sources: !bySource.canScan || !bySource.hasScanned
         case .people: !people.canScan || !people.hasScanned
         case .fileTypes: !fileTypes.canScan || !fileTypes.hasScanned
         case .history: true
@@ -192,7 +201,7 @@ struct ContentView: View {
     private var rescanHelp: String {
         switch pane {
         case .uninstaller: "Reload apps"
-        case .duplicates, .photos, .people, .fileTypes: "Look at the folder again"
+        case .duplicates, .photos, .sources, .people, .fileTypes: "Look at the folder again"
         case .history: ""
         case .smartScan, .junk, nil: "Scan again (⌘R)"
         }
