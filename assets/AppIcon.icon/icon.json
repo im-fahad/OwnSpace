@@ -1,0 +1,39 @@
+{
+  "fill" : {
+    "linear-gradient" : [
+      "srgb:0.61176,0.50980,1.00000,1.00000",
+      "srgb:0.18431,0.12941,0.51373,1.00000"
+    ],
+    "orientation" : {
+      "start" : {
+        "x" : 0.35,
+        "y" : 0
+      },
+      "stop" : {
+        "x" : 0.65,
+        "y" : 1
+      }
+    }
+  },
+  "groups" : [
+    {
+      "layers" : [
+        {
+          "image-name" : "Foreground.png",
+          "name" : "Foreground"
+        }
+      ],
+      "shadow" : {
+        "kind" : "neutral",
+        "opacity" : 0.5
+      },
+      "translucency" : {
+        "enabled" : false,
+        "value" : 0.5
+      }
+    }
+  ],
+  "supported-platforms" : {
+    "squares" : "shared"
+  }
+}

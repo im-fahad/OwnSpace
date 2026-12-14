@@ -23,6 +23,20 @@ echo "building ownspace ($CONFIG)"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$ROOT/.build/$CONFIG/ownspace" "$APP/Contents/MacOS/ownspace"
+# The icon, drawn by scripts/make-app-icon.swift; regenerate that only when the artwork changes.
+# macOS 26 and later show an .icns icon boxed on a grey tile, so the layered AppIcon.icon is compiled
+# into Assets.car, which macOS shapes and lights itself. That needs Xcode's actool; without it the
+# app still gets the .icns. The drawn .icns also replaces the one actool writes, for macOS 14 and 15.
+ICON_NAME=""
+if [ -d "$ROOT/assets/AppIcon.icon" ] && xcrun --find actool >/dev/null 2>&1; then
+  PARTIAL="$(mktemp -d)/icon.plist"
+  xcrun actool "$ROOT/assets/AppIcon.icon" --compile "$APP/Contents/Resources" \
+    --platform macosx --minimum-deployment-target 14.0 --app-icon AppIcon \
+    --output-partial-info-plist "$PARTIAL" --errors >/dev/null
+  [ -f "$APP/Contents/Resources/Assets.car" ] && ICON_NAME="<key>CFBundleIconName</key><string>AppIcon</string>"
+else
+  echo "no actool (Xcode): the icon shows on a grey tile on macOS 26 and later"
+fi
 [ -f "$ROOT/assets/AppIcon.icns" ] && cp "$ROOT/assets/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
 
 cat > "$APP/Contents/Info.plist" <<PLIST
@@ -33,6 +47,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleDevelopmentRegion</key><string>en</string>
   <key>CFBundleExecutable</key><string>ownspace</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
+  $ICON_NAME
   <key>CFBundleIdentifier</key><string>io.github.im-fahad.ownspace</string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
   <key>CFBundleName</key><string>OwnSpace</string>
