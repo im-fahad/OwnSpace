@@ -16,10 +16,10 @@ struct OwnSpaceApp: App {
         WindowGroup("OwnSpace") {
             ContentView()
                 .environment(model)
-                .frame(minWidth: 820, minHeight: 560)
+                .frame(minWidth: 900, minHeight: 580)
                 .task { await model.scan() }
         }
-        .defaultSize(width: 1040, height: 720)
+        .defaultSize(width: 1140, height: 760)
         .commands {
             CommandGroup(after: .newItem) {
                 Button("Scan Again") { Task { await model.scan() } }

@@ -7,12 +7,22 @@ enum Pane: Hashable {
     case smartScan
     case junk(JunkCategory)
     case uninstaller
+    case duplicates
+    case photos
+    case people
+    case fileTypes
+    case history
 
     var title: String {
         switch self {
         case .smartScan: "Smart Scan"
         case .junk(let category): category.title
         case .uninstaller: "Uninstaller"
+        case .duplicates: "Duplicates"
+        case .photos: "Photos by Date"
+        case .people: "People"
+        case .fileTypes: "File Types"
+        case .history: "History"
         }
     }
 
@@ -21,6 +31,11 @@ enum Pane: Hashable {
         case .smartScan: Palette.smartScan
         case .junk(let category): category.gradient
         case .uninstaller: Palette.uninstaller
+        case .duplicates: Palette.duplicates
+        case .photos: Palette.photos
+        case .people: Palette.people
+        case .fileTypes: Palette.fileTypes
+        case .history: Palette.history
         }
     }
 }
@@ -28,6 +43,11 @@ enum Pane: Hashable {
 struct ContentView: View {
     @Environment(AppModel.self) private var model
     @State private var uninstaller = UninstallerModel()
+    @State private var activity = ActivityModel()
+    @State private var duplicates = DuplicatesModel()
+    @State private var photos = PhotosModel()
+    @State private var people = PeopleModel()
+    @State private var fileTypes = FileTypesModel()
     @State private var pane: Pane? = .smartScan
     @State private var confirming = false
     /// Collapsed, the sidebar keeps its icons instead of hiding.
@@ -46,9 +66,33 @@ struct ContentView: View {
                     CategoryView(category: category, confirming: $confirming)
                 case .uninstaller:
                     UninstallerView(model: uninstaller)
+                case .duplicates:
+                    DuplicatesView(model: duplicates)
+                case .photos:
+                    PhotosView(model: photos)
+                case .people:
+                    PeopleView(model: people)
+                case .fileTypes:
+                    FileTypesView(model: fileTypes)
+                case .history:
+                    HistoryView()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // Files are moving: nothing else may start until they are done.
+            .overlay {
+                if activity.isRunning { ActivityOverlay().transition(.opacity) }
+            }
+            .animation(.easeOut(duration: 0.2), value: activity.isRunning)
+        }
+        .environment(activity)
+        .environment(duplicates)
+        // The screen that ran updates itself; the others drop results the change may have made wrong.
+        .onChange(of: activity.changes) {
+            if pane != .duplicates { duplicates.invalidate() }
+            if pane != .photos { photos.invalidate() }
+            if pane != .people { people.invalidate() }
+            if pane != .fileTypes { fileTypes.invalidate() }
         }
         // Tied to the value: a change to @AppStorage does not carry withAnimation's transaction.
         .animation(Sidebar.animation, value: compact)
@@ -77,21 +121,26 @@ struct ContentView: View {
                 ToolbarSpacer(.flexible)
             }
             ToolbarItem(placement: .primaryAction) {
-                Button {
-                    Task {
-                        if pane == .uninstaller { await uninstaller.load() } else { await model.scan() }
-                    }
-                } label: {
+                Button(action: rescan) {
                     Label("Scan Again", systemImage: "arrow.clockwise")
                 }
-                .help(pane == .uninstaller ? "Reload apps" : "Scan again (⌘R)")
-                .disabled(model.isBusy || uninstaller.isLoading)
+                .help(rescanHelp)
+                .disabled(rescanDisabled)
             }
         }
         .confirmationDialog(confirmTitle, isPresented: $confirming) {
             Button("Clean", role: .destructive) { Task { await model.cleanSelected() } }
         } message: {
             Text(confirmMessage)
+        }
+        .alert(
+            activity.outcome?.title ?? "",
+            isPresented: Binding(get: { activity.outcome != nil }, set: { if !$0 { activity.outcome = nil } }),
+            presenting: activity.outcome
+        ) { _ in
+            Button("OK") {}
+        } message: { outcome in
+            Text(outcome.message)
         }
         .alert(
             "Cleaned",
@@ -112,6 +161,41 @@ struct ContentView: View {
 
     private func toggleSidebar() {
         compact.toggle()
+    }
+
+    /// The toolbar's Scan Again runs the scan of the screen that is showing.
+    private func rescan() {
+        switch pane {
+        case .uninstaller: Task { await uninstaller.load() }
+        case .duplicates: duplicates.scan()
+        case .photos: photos.scan()
+        case .people: people.scan()
+        case .fileTypes: fileTypes.scan()
+        case .history: break
+        case .smartScan, .junk, nil: Task { await model.scan() }
+        }
+    }
+
+    private var rescanDisabled: Bool {
+        if activity.isRunning { return true }
+        return switch pane {
+        case .uninstaller: uninstaller.isLoading
+        case .duplicates: !duplicates.canScan || !duplicates.hasScanned
+        case .photos: !photos.canScan || !photos.hasScanned
+        case .people: !people.canScan || !people.hasScanned
+        case .fileTypes: !fileTypes.canScan || !fileTypes.hasScanned
+        case .history: true
+        case .smartScan, .junk, nil: model.isBusy
+        }
+    }
+
+    private var rescanHelp: String {
+        switch pane {
+        case .uninstaller: "Reload apps"
+        case .duplicates, .photos, .people, .fileTypes: "Look at the folder again"
+        case .history: ""
+        case .smartScan, .junk, nil: "Scan again (⌘R)"
+        }
     }
     private var confirmTitle: String {
         "Clean \(model.selection.count) item\(model.selection.count == 1 ? "" : "s")?"

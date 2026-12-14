@@ -6,6 +6,7 @@ import SwiftUI
 /// column width jumps instead of animating.
 struct Sidebar: View {
     @Environment(AppModel.self) private var model
+    @Environment(DuplicatesModel.self) private var duplicates
     @Binding var pane: Pane?
     let compact: Bool
     let onToggle: () -> Void
@@ -28,6 +29,15 @@ struct Sidebar: View {
                 section("Developer", Self.developer)
                 header("Applications")
                 row(.uninstaller, title: "Uninstaller", symbol: UninstallerView.symbol, tint: Palette.uninstaller[0], size: nil)
+                header("Files")
+                row(.duplicates, title: "Duplicates", symbol: DuplicatesView.symbol, tint: Palette.duplicates[0],
+                    size: duplicates.reclaimable > 0 ? duplicates.reclaimable.bytes : nil)
+                header("Organize")
+                row(.photos, title: "Photos by Date", symbol: PhotosView.symbol, tint: Palette.photos[0], size: nil)
+                row(.people, title: "People", symbol: PeopleView.symbol, tint: Palette.people[0], size: nil)
+                row(.fileTypes, title: "File Types", symbol: FileTypesView.symbol, tint: Palette.fileTypes[0], size: nil)
+                header("Activity")
+                row(.history, title: "History", symbol: HistoryView.symbol, tint: Palette.history[0], size: nil)
             }
             .padding(.horizontal, Self.rowInset)
             .padding(.vertical, 8)

@@ -10,7 +10,11 @@ let package = Package(
     targets: [
         // Finding, sizing and removing junk. No UI, so it can be tested on its own.
         .target(name: "OwnSpaceCore"),
-        .executableTarget(name: "OwnSpace", dependencies: ["OwnSpaceCore"]),
+        // Duplicates and organizing photos and files, only inside folders the user picks. Kept apart
+        // from the cleaner, so the cleaner's folder guard never has to loosen to make room for it.
+        .target(name: "OwnSpaceOrganizer"),
+        .executableTarget(name: "OwnSpace", dependencies: ["OwnSpaceCore", "OwnSpaceOrganizer"]),
         .testTarget(name: "OwnSpaceCoreTests", dependencies: ["OwnSpaceCore"]),
+        .testTarget(name: "OwnSpaceOrganizerTests", dependencies: ["OwnSpaceOrganizer"]),
     ]
 )

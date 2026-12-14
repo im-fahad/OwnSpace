@@ -43,6 +43,11 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSHumanReadableCopyright</key><string>MIT License.</string>
+  <key>NSDesktopFolderUsageDescription</key><string>OwnSpace finds duplicates and organizes files only in the folders you choose.</string>
+  <key>NSDocumentsFolderUsageDescription</key><string>OwnSpace finds duplicates and organizes files only in the folders you choose.</string>
+  <key>NSDownloadsFolderUsageDescription</key><string>OwnSpace finds duplicates and organizes files only in the folders you choose.</string>
+  <key>NSRemovableVolumesUsageDescription</key><string>OwnSpace finds duplicates and organizes photos on the drives you choose.</string>
+  <key>NSNetworkVolumesUsageDescription</key><string>OwnSpace finds duplicates and organizes photos on the drives you choose.</string>
 </dict>
 </plist>
 PLIST
