@@ -7,7 +7,7 @@ import SwiftUI
 struct Sidebar: View {
     @Environment(AppModel.self) private var model
     @Environment(DuplicatesModel.self) private var duplicates
-    @Binding var pane: Pane?
+    @Binding var pane: Pane
     let compact: Bool
     let onToggle: () -> Void
     @State private var hovering = false

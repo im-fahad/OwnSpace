@@ -35,6 +35,7 @@ struct HistoryView: View {
                         }
                     }
                     .scrollContentBackground(.hidden)
+                    .scrollBarInsideCard()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

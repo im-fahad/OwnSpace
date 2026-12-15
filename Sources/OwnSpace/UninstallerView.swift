@@ -54,7 +54,7 @@ struct UninstallerView: View {
         HStack(spacing: 16) {
             HeroArt(symbol: Self.symbol, colors: Palette.uninstaller, size: 56)
             VStack(alignment: .leading, spacing: 4) {
-                Text("Uninstaller").font(.title2.bold())
+                Text("Uninstaller").font(.title2.bold()).foregroundStyle(.white)
                 Text("Remove apps along with the settings, caches and support files they leave behind.")
                     .foregroundStyle(.quiet)
                     .lineLimit(2)
@@ -181,6 +181,7 @@ struct UninstallerView: View {
                 }
             }
             .scrollContentBackground(.hidden)
+            .scrollBarInsideCard()
             .safeAreaInset(edge: .bottom) { actionBar(app) }
         }
     }

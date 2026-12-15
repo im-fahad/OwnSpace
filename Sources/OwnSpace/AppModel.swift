@@ -101,10 +101,13 @@ final class AppModel {
     }
 
     static func runningApps() -> [RunningApp] {
-        NSWorkspace.shared.runningApplications.map {
-            RunningApp(
-                bundleID: $0.bundleIdentifier, name: $0.localizedName,
-                fileName: $0.bundleURL?.deletingPathExtension().lastPathComponent
+        NSWorkspace.shared.runningApplications.map { app in
+            // A bare program, such as a helper that runs on node, has its file here. Its name says
+            // nothing about which app it is, and "node" would match node-gyp's cache.
+            let bundle = app.bundleURL.flatMap { $0.pathExtension == "app" ? $0 : nil }
+            return RunningApp(
+                bundleID: app.bundleIdentifier, name: app.localizedName,
+                fileName: bundle?.deletingPathExtension().lastPathComponent
             )
         }
     }

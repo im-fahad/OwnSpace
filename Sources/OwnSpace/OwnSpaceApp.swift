@@ -16,7 +16,8 @@ struct OwnSpaceApp: App {
         WindowGroup("OwnSpace") {
             ContentView()
                 .environment(model)
-                .frame(minWidth: 900, minHeight: 580)
+                // Wide enough for Back and the brand next to the open sidebar.
+                .frame(minWidth: 920, minHeight: 580)
                 .task { await model.scan() }
         }
         .defaultSize(width: 1140, height: 760)

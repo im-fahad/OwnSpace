@@ -332,6 +332,7 @@ struct PlanCard<Empty: View>: View {
                 empty
             } else {
                 PlanList(groups: groups)
+                    .scrollBarInsideCard()
                     .safeAreaInset(edge: .bottom) {
                         ResultsActionBar(
                             buttonTitle: kind == .copy ? "Copy" : "Move",

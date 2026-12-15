@@ -43,6 +43,26 @@ enum Pane: Hashable {
     }
 }
 
+/// The screen that is showing and the ones before it, so Back can return to them. Smart Scan is home:
+/// going there starts over.
+struct Navigation {
+    private(set) var pane = Pane.smartScan
+    private(set) var trail: [Pane] = []
+
+    /// The screen Back returns to.
+    var previous: Pane? { trail.last }
+
+    mutating func open(_ target: Pane) {
+        guard target != pane else { return }
+        if target == .smartScan { trail = [] } else { trail.append(pane) }
+        pane = target
+    }
+
+    mutating func goBack() {
+        if let last = trail.popLast() { pane = last }
+    }
+}
+
 struct ContentView: View {
     @Environment(AppModel.self) private var model
     @State private var uninstaller = UninstallerModel()
@@ -52,21 +72,24 @@ struct ContentView: View {
     @State private var bySource = SourcesModel()
     @State private var people = PeopleModel()
     @State private var fileTypes = FileTypesModel()
-    @State private var pane: Pane? = .smartScan
+    @State private var navigation = Navigation()
     /// The category whose ticked items are waiting for Clean to be confirmed.
     @State private var confirming: JunkCategory?
     /// Collapsed, the sidebar keeps its icons instead of hiding.
     @AppStorage("sidebarCompact") private var compact = false
 
+    private var pane: Pane { navigation.pane }
+
     var body: some View {
+        let selection = Binding(get: { navigation.pane }, set: { navigation.open($0) })
         HStack(spacing: 0) {
-            Sidebar(pane: $pane, compact: compact, onToggle: toggleSidebar)
+            Sidebar(pane: selection, compact: compact, onToggle: toggleSidebar)
                 // Above the detail, so the handle on its edge is not covered.
                 .zIndex(1)
             Group {
                 switch pane {
-                case .smartScan, nil:
-                    SmartScanView(pane: $pane)
+                case .smartScan:
+                    SmartScanView(pane: selection)
                 case .junk(let category):
                     CategoryView(category: category, confirming: $confirming)
                 case .uninstaller:
@@ -109,34 +132,27 @@ struct ContentView: View {
         .background {
             ZStack {
                 TranslucentWindow()
-                PaneBackground(colors: (pane ?? .smartScan).gradient)
+                PaneBackground(colors: pane.gradient)
             }
             .ignoresSafeArea()
         }
-        .navigationTitle((pane ?? .smartScan).title)
+        .navigationTitle(pane.title)
         // Without a split view the toolbar title would sit over the sidebar; each screen has its own heading.
         .hidingToolbarTitle()
         // White text on the colored backgrounds in light and dark mode alike.
         .environment(\.colorScheme, .dark)
         .toolbar {
-            // The brand, centered; without the glass pill macOS 26 puts behind toolbar items.
-            if #available(macOS 26, *) {
-                ToolbarItem(placement: .principal) { brand }
-                    .sharedBackgroundVisibility(.hidden)
-            } else {
-                ToolbarItem(placement: .principal) { brand }
-            }
+            ToolbarItem(placement: .navigation) { backButton }
+                .withoutGlassPill()
+            // The brand, centered over the screen.
+            ToolbarItem(placement: .principal) { brand }
+                .withoutGlassPill()
             // With no title in the toolbar, a flexible space keeps Scan Again on the right.
             if #available(macOS 26, *) {
                 ToolbarSpacer(.flexible)
             }
-            ToolbarItem(placement: .primaryAction) {
-                Button(action: rescan) {
-                    Label("Scan Again", systemImage: "arrow.clockwise")
-                }
-                .help(rescanHelp)
-                .disabled(rescanDisabled)
-            }
+            ToolbarItem(placement: .primaryAction) { rescanButton }
+                .withoutGlassPill()
         }
         .confirmationDialog(
             confirming.map(confirmTitle) ?? "",
@@ -169,10 +185,48 @@ struct ContentView: View {
         }
     }
 
+    /// The toolbar centers this in the window, sidebar included. The shift of half the sidebar's width
+    /// puts the name in line with the screen's own heading. The padding makes room for the shift, so the
+    /// item keeps its size and the name glides along when the sidebar collapses.
     private var brand: some View {
         Text("OwnSpace")
             .font(.system(size: 14, weight: .semibold))
             .foregroundStyle(.primary)
+            .offset(x: (compact ? Sidebar.compactWidth : Sidebar.fullWidth) / 2)
+            .animation(Sidebar.animation, value: compact)
+            .padding(.horizontal, Sidebar.fullWidth / 2)
+    }
+
+    /// At the screen's top left, as far from the sidebar as Scan Again is from the window's edge.
+    private var backButton: some View {
+        let previous = navigation.previous
+        return ToolbarCircleButton(title: previous.map { "Back to \($0.title)" } ?? "Back", symbol: "chevron.left") {
+            navigation.goBack()
+        }
+        .keyboardShortcut("[", modifiers: .command)
+        .help(previous.map { "Back to \($0.title) (⌘[)" } ?? "")
+        // Always in the toolbar, so nothing moves when it appears.
+        .opacity(previous == nil ? 0 : 1)
+        .disabled(previous == nil)
+        .accessibilityHidden(previous == nil)
+        .animation(.easeOut(duration: 0.2), value: previous == nil)
+        .offset(x: compact ? 0 : Sidebar.fullWidth - Sidebar.compactWidth)
+        .animation(Sidebar.animation, value: compact)
+        .padding(.trailing, Sidebar.fullWidth - Sidebar.compactWidth)
+        .padding(.leading, Self.backMargin)
+    }
+
+    /// Added to where the toolbar puts its first item, just after the collapsed sidebar.
+    private static let backMargin: CGFloat = 3
+    /// Added to the 8 points the toolbar keeps free by itself, which makes it as wide as the space
+    /// before the window buttons.
+    private static let trailingMargin: CGFloat = 11
+
+    private var rescanButton: some View {
+        ToolbarCircleButton(title: "Scan Again", symbol: "arrow.clockwise", action: rescan)
+            .help(rescanHelp)
+            .disabled(rescanDisabled)
+            .padding(.trailing, Self.trailingMargin)
     }
 
     private func toggleSidebar() {
@@ -189,7 +243,7 @@ struct ContentView: View {
         case .people: people.scan()
         case .fileTypes: fileTypes.scan()
         case .history: break
-        case .smartScan, .junk, nil: Task { await model.scan() }
+        case .smartScan, .junk: Task { await model.scan() }
         }
     }
 
@@ -203,7 +257,7 @@ struct ContentView: View {
         case .people: !people.canScan || !people.hasScanned
         case .fileTypes: !fileTypes.canScan || !fileTypes.hasScanned
         case .history: true
-        case .smartScan, .junk, nil: model.isBusy
+        case .smartScan, .junk: model.isBusy
         }
     }
 
@@ -212,7 +266,7 @@ struct ContentView: View {
         case .uninstaller: "Reload apps"
         case .duplicates, .photos, .sources, .people, .fileTypes: "Look at the folder again"
         case .history: ""
-        case .smartScan, .junk, nil: "Scan again (⌘R)"
+        case .smartScan, .junk: "Scan again (⌘R)"
         }
     }
     private func confirmTitle(_ category: JunkCategory) -> String {
@@ -351,6 +405,7 @@ struct CategoryView: View {
                 .listRowBackground(Color.clear)
         }
         .scrollContentBackground(.hidden)
+        .scrollBarInsideCard()
         .glassCard(cornerRadius: 20)
     }
 

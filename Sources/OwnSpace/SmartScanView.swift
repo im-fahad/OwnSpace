@@ -6,7 +6,7 @@ import SwiftUI
 struct SmartScanView: View {
     @Environment(AppModel.self) private var model
     @Environment(ActivityModel.self) private var activity
-    @Binding var pane: Pane?
+    @Binding var pane: Pane
     @State private var confirming = false
 
     var body: some View {

@@ -139,6 +139,7 @@ struct DuplicatesView: View {
                     }
                 }
                 .scrollContentBackground(.hidden)
+                .scrollBarInsideCard()
                 .safeAreaInset(edge: .bottom) { actionBar }
             }
         }

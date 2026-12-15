@@ -16,6 +16,12 @@ extension View {
         }
     }
 
+    /// For a list that fills a glass card. A scroll bar that always shows, as it does with a mouse, would
+    /// poke out of the card's rounded corners.
+    func scrollBarInsideCard() -> some View {
+        contentMargins(.vertical, 14, for: .scrollIndicators)
+    }
+
     @ViewBuilder
     func glassButton(prominent: Bool = false) -> some View {
         if #available(macOS 26, *) {
@@ -154,6 +160,29 @@ struct RoundActionButton: View {
     }
 }
 
+/// A round button for the toolbar. It brings its own glass, because the toolbar's would stretch over any
+/// margin around it; see `withoutGlassPill()`.
+struct ToolbarCircleButton: View {
+    let title: String
+    let symbol: String
+    let action: () -> Void
+
+    var body: some View {
+        let button = Button(action: action) {
+            Label(title, systemImage: symbol)
+                .labelStyle(.iconOnly)
+                .font(.system(size: 16))
+                // One width for every symbol, so the circles match.
+                .frame(width: 16)
+        }
+        if #available(macOS 26, *) {
+            button.buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.extraLarge)
+        } else {
+            button
+        }
+    }
+}
+
 /// A large glossy illustration: a gradient tile with a white symbol and a soft glow.
 struct HeroArt: View {
     let symbol: String
@@ -221,6 +250,18 @@ extension View {
     func hidingToolbarTitle() -> some View {
         if #available(macOS 15, *) {
             toolbar(removing: .title)
+        } else {
+            self
+        }
+    }
+}
+
+extension ToolbarContent {
+    /// Leaves out the glass pill that macOS 26 puts behind toolbar items.
+    @ToolbarContentBuilder
+    func withoutGlassPill() -> some ToolbarContent {
+        if #available(macOS 26, *) {
+            sharedBackgroundVisibility(.hidden)
         } else {
             self
         }

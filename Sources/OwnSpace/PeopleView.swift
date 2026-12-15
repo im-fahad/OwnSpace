@@ -114,6 +114,7 @@ struct PeopleView: View {
                     }
                     .padding(16)
                 }
+                .scrollBarInsideCard()
                 .safeAreaInset(edge: .bottom) { actionBar }
             }
         }
