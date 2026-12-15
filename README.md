@@ -6,6 +6,21 @@ finds duplicate files and sorts photos and files into folders, on your Mac and o
 
 No account, no subscription, no network access. Everything happens on your Mac.
 
+## Install
+
+Needs macOS 14 or later, on Apple silicon or Intel.
+
+1. Download `OwnSpace-<version>.dmg` from the [latest release](https://github.com/im-fahad/OwnSpace/releases/latest).
+2. Open it and drag OwnSpace into Applications.
+3. Open OwnSpace. The first time, macOS says it can't verify the app: click Done.
+4. Go to System Settings → Privacy & Security, scroll down to Security, and click Open Anyway.
+
+Steps 3 and 4 are needed once per download, because OwnSpace isn't signed with a paid Apple
+developer certificate. If you would rather not trust a download, [build it yourself](#build).
+
+To update, download the new version and replace the old one in Applications. macOS may then ask
+you to allow [Full Disk Access](#full-disk-access) again.
+
 ## What it cleans
 
 | Category | Where |
@@ -61,6 +76,7 @@ Requires macOS 14 or later and Xcode (or the Swift toolchain).
 swift run ownspace          # run it straight away
 swift test                  # run the tests
 scripts/build-app.sh        # build dist/OwnSpace.app, ad-hoc signed
+scripts/make-release.sh 0.1.0   # build dist/OwnSpace-0.1.0.dmg for Apple silicon and Intel
 ```
 
 ## Full Disk Access

@@ -4,6 +4,7 @@
 #   scripts/build-app.sh                        release build, ad-hoc signature
 #   OWNSPACE_SIGN_IDENTITY="My Local Signing" scripts/build-app.sh
 #   CONFIG=debug scripts/build-app.sh
+#   OWNSPACE_ARCHS="arm64 x86_64" scripts/build-app.sh   for Apple silicon and Intel (needs Xcode)
 #
 # Ad-hoc signing is the default and needs no certificate. Its one side effect: macOS ties the
 # Full Disk Access grant to the signature, and an ad-hoc signature changes per build, so it may
@@ -14,15 +15,22 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 CONFIG="${CONFIG:-release}"
 IDENTITY="${OWNSPACE_SIGN_IDENTITY:--}"
 VERSION="${OWNSPACE_VERSION:-0.1.0}"
+ARCH_FLAGS=""
+for arch in ${OWNSPACE_ARCHS:-}; do ARCH_FLAGS="$ARCH_FLAGS --arch $arch"; done
 DIST="$ROOT/dist"
 APP="$DIST/OwnSpace.app"
 
 echo "building ownspace ($CONFIG)"
-(cd "$ROOT" && swift build -c "$CONFIG" --product ownspace 2>&1 | tail -1)
+# ARCH_FLAGS is unquoted on purpose: it holds several words, or none.
+(cd "$ROOT" && swift build -c "$CONFIG" --product ownspace $ARCH_FLAGS 2>&1 | tail -1)
+BIN="$(cd "$ROOT" && swift build -c "$CONFIG" --product ownspace $ARCH_FLAGS --show-bin-path)"
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$ROOT/.build/$CONFIG/ownspace" "$APP/Contents/MacOS/ownspace"
+cp "$BIN/ownspace" "$APP/Contents/MacOS/ownspace"
+# The linker leaves a debug map holding the full path of every object file, home folder included.
+# Function names stay, so crash reports are still readable.
+[ "$CONFIG" = debug ] || strip -S "$APP/Contents/MacOS/ownspace"
 # The icon, drawn by scripts/make-app-icon.swift; regenerate that only when the artwork changes.
 # macOS 26 and later show an .icns icon boxed on a grey tile, so the layered AppIcon.icon is compiled
 # into Assets.car, which macOS shapes and lights itself. That needs Xcode's actool; without it the
