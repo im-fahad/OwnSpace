@@ -24,7 +24,7 @@ struct Sidebar: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 2) {
                 row(.smartScan, title: "Smart Scan", symbol: "sparkles", tint: Palette.smartScan[0],
-                    size: model.hasScanned ? model.size(of: AppModel.smartCategories).bytes : nil)
+                    size: model.hasScanned && model.smartSize > 0 ? model.smartSize.bytes : nil)
                 section("Cleanup", Self.cleanup)
                 section("Developer", Self.developer)
                 header("Applications")
@@ -44,6 +44,7 @@ struct Sidebar: View {
             .padding(.vertical, 8)
         }
         .scrollIndicators(.never)
+        .whiteText()
         .frame(width: compact ? Self.compactWidth : Self.fullWidth)
         .clipped()
         .background(Color.black.opacity(0.14).ignoresSafeArea())
@@ -68,15 +69,22 @@ struct Sidebar: View {
         header(title)
         ForEach(categories) { category in
             row(.junk(category), title: category.title, symbol: category.symbol, tint: category.tint,
-                size: model.hasScanned ? model.result.size(of: category).bytes : nil)
+                size: model.hasScanned ? sizeLabel(category) : nil)
         }
+    }
+
+    /// Nothing when there is nothing to clean, so the empty categories stay quiet.
+    private func sizeLabel(_ category: JunkCategory) -> String? {
+        let size = model.result.size(of: category)
+        if size > 0 { return size.bytes }
+        return model.result.needsAccess(category) ? "Needs access" : nil
     }
 
     /// Fades out when collapsed but keeps its height, so the icons below stay put.
     private func header(_ title: String) -> some View {
         Text(title)
             .font(.caption.weight(.semibold))
-            .foregroundStyle(.secondary)
+            .foregroundStyle(.quiet)
             .lineLimit(1)
             .fixedSize()
             .padding(.leading, 6)
@@ -100,11 +108,12 @@ struct Sidebar: View {
                     .lineLimit(1)
                     .fixedSize()
                     .opacity(compact ? 0 : 1)
-                Spacer(minLength: 8)
+                Spacer(minLength: 0)
                 if let size {
                     Text(size)
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
+                        .font(.subheadline)
+                        // The selected row is lighter, so its size needs the full white.
+                        .foregroundStyle(selected ? AnyShapeStyle(.white) : AnyShapeStyle(.quiet))
                         .monospacedDigit()
                         .lineLimit(1)
                         .fixedSize()
@@ -120,7 +129,7 @@ struct Sidebar: View {
             .background {
                 if selected {
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(.white.opacity(0.16))
+                        .fill(.white.opacity(0.12))
                 }
             }
             .contentShape(Rectangle())

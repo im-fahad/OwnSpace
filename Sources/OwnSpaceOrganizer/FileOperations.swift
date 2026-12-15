@@ -30,6 +30,12 @@ public struct JournalOperation: Codable, Hashable, Sendable {
     public let kind: FileOperationKind
     public let source: String
     public let destination: String
+
+    public init(kind: FileOperationKind, source: String, destination: String) {
+        self.kind = kind
+        self.source = source
+        self.destination = destination
+    }
 }
 
 /// A finished run, kept in History so it can be undone.
@@ -41,6 +47,19 @@ public struct JournalEntry: Codable, Identifiable, Hashable, Sendable {
     /// Folders the run created, removed again by Undo when they are left empty.
     public var createdFolders: [String]
     public var undone: Bool
+
+    /// Also for runs done outside the organizers, such as a cleanup, so History can undo them too.
+    public init(
+        id: UUID = UUID(), date: Date = Date(), title: String, operations: [JournalOperation],
+        createdFolders: [String] = [], undone: Bool = false
+    ) {
+        self.id = id
+        self.date = date
+        self.title = title
+        self.operations = operations
+        self.createdFolders = createdFolders
+        self.undone = undone
+    }
 
     public func count(_ kind: FileOperationKind) -> Int { operations.filter { $0.kind == kind }.count }
 

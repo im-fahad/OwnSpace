@@ -58,12 +58,12 @@ struct PhotosView: View {
                     if model.hasScanned, model.withoutDate > 0 {
                         Text("\(model.withoutDate.counted("file")) \(model.withoutDate == 1 ? "has" : "have") no date taken. \(model.fallbackToFileDate ? "They use the date the file was made." : "They go into \(OrganizePlanner.unknownDateFolder).")")
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.quiet)
                     }
                 } else if model.hasScanned, model.withoutCamera > 0 {
                     Text("\(model.withoutCamera.counted("file")) \(model.withoutCamera == 1 ? "doesn’t" : "don’t") name a camera. They go into \(OrganizePlanner.unknownCameraFolder).")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.quiet)
                 }
                 if model.includeVideos {
                     Toggle("Put videos in their own folder", isOn: $model.videosSeparately)

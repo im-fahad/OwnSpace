@@ -39,11 +39,14 @@ extension JunkCategory {
     }
 }
 
-/// Each screen's two-stop gradient, deep enough for white text.
+/// Each screen's two-stop gradient. `PaneBackground` deepens it behind text.
 enum Palette {
+    /// What cleaning gives back, on the disk bar.
+    static let cleanable = Color(red: 0.46, green: 0.95, blue: 0.78)
+
     static let smartScan = [Color(red: 0.47, green: 0.36, blue: 0.86), Color(red: 0.20, green: 0.15, blue: 0.50)]
     static let uninstaller = [Color(red: 0.36, green: 0.40, blue: 0.95), Color(red: 0.16, green: 0.15, blue: 0.45)]
-    static let duplicates = [Color(red: 0.90, green: 0.64, blue: 0.20), Color(red: 0.46, green: 0.28, blue: 0.06)]
+    static let duplicates = [Color(red: 0.88, green: 0.54, blue: 0.10), Color(red: 0.48, green: 0.25, blue: 0.04)]
     static let photos = [Color(red: 0.26, green: 0.68, blue: 0.44), Color(red: 0.08, green: 0.33, blue: 0.22)]
     static let people = [Color(red: 0.86, green: 0.36, blue: 0.66), Color(red: 0.42, green: 0.12, blue: 0.34)]
     static let fileTypes = [Color(red: 0.36, green: 0.54, blue: 0.80), Color(red: 0.13, green: 0.23, blue: 0.40)]
@@ -64,6 +67,33 @@ extension JunkCategory {
     }
 }
 
+/// Text and symbols that step back from the main text. The system's own secondary color is too faint
+/// on the colored backgrounds: about 3:1, where small text needs 4.5:1.
+///
+/// Main text is pure white: see `whiteText()`.
+struct QuietStyle: ShapeStyle {
+    let dark: Double
+    let light: Double
+
+    func resolve(in environment: EnvironmentValues) -> Color {
+        environment.colorScheme == .dark ? .white.opacity(dark) : .black.opacity(light)
+    }
+}
+
+extension ShapeStyle where Self == QuietStyle {
+    /// Captions, sizes and other supporting text. Use it in place of `.secondary`.
+    static var quiet: QuietStyle { QuietStyle(dark: 0.9, light: 0.7) }
+    /// Symbols for something that is off, such as an empty tick circle. Use it in place of `.tertiary`.
+    static var faint: QuietStyle { QuietStyle(dark: 0.6, light: 0.45) }
+}
+
+extension View {
+    /// Pure white for a screen's main text. The other two levels matter too: glass buttons use the
+    /// second while their window is in the background. Not for a screen with dropdowns, where one that
+    /// draws light would show white on white; only its heading is white.
+    func whiteText() -> some View { foregroundStyle(.white, .quiet, .faint) }
+}
+
 /// The window-filling gradient behind every screen, over the see-through window so a little of
 /// the desktop still shows. It blends to the next screen's colors when the selection changes.
 struct PaneBackground: View {
@@ -73,7 +103,9 @@ struct PaneBackground: View {
         ZStack {
             LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
                 .opacity(0.88)
-            RadialGradient(colors: [.white.opacity(0.16), .clear], center: .top, startRadius: 0, endRadius: 520)
+            RadialGradient(colors: [.white.opacity(0.08), .clear], center: .top, startRadius: 0, endRadius: 520)
+            // Keeps text readable (about 4.5:1) on the light screens too, such as orange and green.
+            Color.black.opacity(0.34)
         }
         .ignoresSafeArea()
         .animation(.smooth(duration: 0.5), value: colors)

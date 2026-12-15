@@ -77,6 +77,13 @@ final class ActivityModel {
         outcome = Outcome(title: report.failures.isEmpty ? "Undone" : "Partly undone", message: lines.joined(separator: "\n"))
     }
 
+    /// Adds a run done elsewhere, such as a cleanup, to History so it can be undone there.
+    func record(_ entry: JournalEntry) {
+        guard !entry.operations.isEmpty else { return }
+        store.add(entry)
+        history = store.entries
+    }
+
     func stop() { cancel?() }
 
     func clearHistory() {

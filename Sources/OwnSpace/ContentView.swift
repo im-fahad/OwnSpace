@@ -53,7 +53,8 @@ struct ContentView: View {
     @State private var people = PeopleModel()
     @State private var fileTypes = FileTypesModel()
     @State private var pane: Pane? = .smartScan
-    @State private var confirming = false
+    /// The category whose ticked items are waiting for Clean to be confirmed.
+    @State private var confirming: JunkCategory?
     /// Collapsed, the sidebar keeps its icons instead of hiding.
     @AppStorage("sidebarCompact") private var compact = false
 
@@ -100,6 +101,8 @@ struct ContentView: View {
             if pane != .sources { bySource.invalidate() }
             if pane != .people { people.invalidate() }
             if pane != .fileTypes { fileTypes.invalidate() }
+            // Undo in History may have put cleaned caches back.
+            if !model.isBusy { Task { await model.scan() } }
         }
         // Tied to the value: a change to @AppStorage does not carry withAnimation's transaction.
         .animation(Sidebar.animation, value: compact)
@@ -135,10 +138,16 @@ struct ContentView: View {
                 .disabled(rescanDisabled)
             }
         }
-        .confirmationDialog(confirmTitle, isPresented: $confirming) {
-            Button("Clean", role: .destructive) { Task { await model.cleanSelected() } }
-        } message: {
-            Text(confirmMessage)
+        .confirmationDialog(
+            confirming.map(confirmTitle) ?? "",
+            isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }),
+            presenting: confirming
+        ) { category in
+            Button(category.deletesPermanently ? "Delete" : "Clean", role: .destructive) {
+                Task { await model.cleanSelected(in: category, recordingIn: activity) }
+            }
+        } message: { category in
+            Text(confirmMessage(category))
         }
         .alert(
             activity.outcome?.title ?? "",
@@ -206,23 +215,39 @@ struct ContentView: View {
         case .smartScan, .junk, nil: "Scan again (⌘R)"
         }
     }
-    private var confirmTitle: String {
-        "Clean \(model.selection.count) item\(model.selection.count == 1 ? "" : "s")?"
+    private func confirmTitle(_ category: JunkCategory) -> String {
+        let count = model.selectedItems(in: category).count
+        let items = "\(count) item\(count == 1 ? "" : "s")"
+        return category.deletesPermanently ? "Delete \(items) for good?" : "Clean \(items)?"
     }
 
-    private var confirmMessage: String {
-        let permanent = model.selectedItems.contains { $0.category.deletesPermanently }
-        var text = "\(model.selectedSize.bytes) moves to the Trash, so you can still put it back."
-        if permanent { text += " Items already in the Trash are deleted for good." }
+    private func confirmMessage(_ category: JunkCategory) -> String {
+        let items = model.selectedItems(in: category)
+        let size = model.selectedSize(in: category).bytes
+        if category.deletesPermanently {
+            return "\(size) that is already in the Trash is deleted. This can't be undone."
+        }
+        var text = "\(size) moves to the Trash. You can put it back from History until you empty the Trash."
+        let flagged = items.filter { $0.caution != nil }.count
+        if flagged > 0 {
+            text += " \(flagged) of them \(flagged == 1 ? "has" : "have") a warning. Check \(flagged == 1 ? "it" : "them") before you go on."
+        }
         return text
     }
 
     private func cleanMessage(_ clean: CleanResult) -> String {
         var parts: [String] = []
-        if clean.trashed > 0 { parts.append("\(clean.trashed.bytes) moved to the Trash. Empty it to get the space back.") }
+        if clean.trashed > 0 {
+            parts.append("\(clean.trashed.bytes) moved to the Trash. Empty it to get the space back, or put it back from History.")
+        }
         if clean.freed > 0 { parts.append("\(clean.freed.bytes) deleted.") }
+        if !clean.skipped.isEmpty {
+            let names = clean.skipped.prefix(3).map(\.name).joined(separator: ", ")
+            parts.append("\(clean.skipped.count) left alone because \(clean.skipped.count == 1 ? "its app" : "their apps") opened since the scan: \(names).")
+        }
         if !clean.failures.isEmpty {
-            parts.append("\(clean.failures.count) could not be removed, often because an app has them open.")
+            let reasons = clean.failures.prefix(3).map { "\($0.url.lastPathComponent): \($0.message)" }
+            parts.append("\(clean.failures.count) could not be removed. " + reasons.joined(separator: " "))
         }
         return parts.isEmpty ? "Nothing changed." : parts.joined(separator: "\n")
     }
@@ -238,7 +263,7 @@ func openFullDiskAccess() {
 struct CategoryView: View {
     @Environment(AppModel.self) private var model
     let category: JunkCategory
-    @Binding var confirming: Bool
+    @Binding var confirming: JunkCategory?
 
     var body: some View {
         let items = model.result.items(in: category)
@@ -267,6 +292,7 @@ struct CategoryView: View {
                 if !items.isEmpty { bottomBar(items) }
             }
         }
+        .whiteText()
     }
 
     // Line limits, not fixedSize: text measured at a tiny width while the window sizes itself
@@ -282,16 +308,21 @@ struct CategoryView: View {
                 HeroArt(symbol: category.symbol, colors: category.gradient, size: 140)
                     .padding(.bottom, 6)
                 Text(category.title).font(.title.bold())
-                Text(items.isEmpty && model.hasScanned ? "Nothing to clean here." : category.detail)
+                Text(heroDetail(items))
                     .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.quiet)
                     .multilineTextAlignment(.center)
                     .lineLimit(3)
                     .frame(maxWidth: 280)
-                if model.hasScanned {
-                    total
-                } else {
+                if !model.hasScanned {
                     ProgressView().controlSize(.small)
+                } else if !items.isEmpty {
+                    total
+                }
+                if model.result.needsAccess(category) {
+                    Button("Allow Access", action: openFullDiskAccess)
+                        .glassButton()
+                        .help("Opens Full Disk Access in System Settings")
                 }
             }
         } else {
@@ -299,12 +330,19 @@ struct CategoryView: View {
                 HeroArt(symbol: category.symbol, colors: category.gradient, size: 64)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(category.title).font(.title2.bold())
-                    Text(category.detail).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                    Text(category.detail).font(.caption).foregroundStyle(.quiet).lineLimit(2)
                 }
                 Spacer(minLength: 8)
                 total
             }
         }
+    }
+
+    private func heroDetail(_ items: [CleanupItem]) -> String {
+        guard model.hasScanned, items.isEmpty else { return category.detail }
+        return model.result.needsAccess(category)
+            ? "OwnSpace can't look in here until you allow Full Disk Access in System Settings."
+            : "Nothing to clean here."
     }
 
     private func list(_ items: [CleanupItem]) -> some View {
@@ -317,22 +355,27 @@ struct CategoryView: View {
     }
 
     private func bottomBar(_ items: [CleanupItem]) -> some View {
-        let allSelected = items.allSatisfy { model.selection.contains($0.url) }
+        // Select All ticks only items without a warning, so it counts as done once those are ticked.
+        let safe = items.filter { $0.caution == nil }
+        let selected = model.selectedItems(in: category)
+        let allSelected = safe.isEmpty ? !selected.isEmpty : safe.allSatisfy { model.selection.contains($0.url) }
         return ZStack {
             HStack {
                 Button(allSelected ? "Deselect All" : "Select All") {
                     model.selectAll(in: category, !allSelected)
                 }
                 .glassButton()
+                .disabled(safe.isEmpty && selected.isEmpty)
+                .help("Items with a warning are left for you to tick one by one.")
                 Spacer()
-                Text(model.selection.isEmpty ? "Nothing selected" : "\(model.selectedSize.bytes) selected")
+                Text(selected.isEmpty ? "Nothing selected" : "\(model.selectedSize(in: category).bytes) selected")
                     .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.quiet)
                     .monospacedDigit()
                     .contentTransition(.numericText())
             }
-            RoundActionButton(title: "Clean", busy: model.isBusy, enabled: !model.selection.isEmpty) {
-                confirming = true
+            RoundActionButton(title: "Clean", busy: model.isBusy, enabled: !selected.isEmpty) {
+                confirming = category
             }
             .keyboardShortcut(.delete, modifiers: .command)
         }
@@ -354,23 +397,36 @@ struct ItemRow: View {
             HStack(spacing: 12) {
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
-                    .foregroundStyle(selected ? AnyShapeStyle(Color.white) : AnyShapeStyle(.tertiary))
+                    .foregroundStyle(selected ? AnyShapeStyle(Color.white) : AnyShapeStyle(.faint))
                     .contentTransition(.symbolEffect(.replace))
                 Image(nsImage: NSWorkspace.shared.icon(forFile: item.url.path))
                     .resizable()
                     .frame(width: 28, height: 28)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(item.name).lineLimit(1)
+                    Text(item.title).lineLimit(1)
                     Text(item.url.deletingLastPathComponent().path(percentEncoded: false))
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.quiet)
                         .lineLimit(1)
                         .truncationMode(.middle)
+                    if let note = item.note {
+                        Label(note, systemImage: "checkmark.shield")
+                            .font(.caption)
+                            .foregroundStyle(.quiet)
+                            .lineLimit(1)
+                    }
+                    if let caution = item.caution {
+                        Label(caution.message, systemImage: "exclamationmark.triangle.fill")
+                            .font(.caption)
+                            .foregroundStyle(.yellow)
+                            .lineLimit(2)
+                            .help(caution.message)
+                    }
                 }
                 Spacer()
                 Text(item.size.bytes)
                     .monospacedDigit()
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.quiet)
             }
             .padding(.vertical, 4)
             .contentShape(Rectangle())

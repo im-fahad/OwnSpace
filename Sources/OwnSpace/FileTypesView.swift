@@ -43,7 +43,7 @@ struct FileTypesView: View {
                 if model.includeSubfolders {
                     Text("Files come out of their subfolders too. Folders that are code projects are left alone.")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.quiet)
                 }
                 if let problem = model.folderProblem { WarningLabel(problem) }
             }
@@ -56,7 +56,7 @@ struct FileTypesView: View {
                             Text(category.rawValue)
                             Spacer(minLength: 4)
                             if let count = model.counts[category] {
-                                Text(count.formatted()).foregroundStyle(.secondary).monospacedDigit()
+                                Text(count.formatted()).foregroundStyle(.quiet).monospacedDigit()
                             }
                         }
                     }

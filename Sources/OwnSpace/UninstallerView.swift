@@ -56,7 +56,7 @@ struct UninstallerView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Uninstaller").font(.title2.bold())
                 Text("Remove apps along with the settings, caches and support files they leave behind.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.quiet)
                     .lineLimit(2)
             }
             Spacer(minLength: 12)
@@ -65,7 +65,7 @@ struct UninstallerView: View {
                     .font(.system(.title, design: .rounded, weight: .semibold))
                     .monospacedDigit()
                     .contentTransition(.numericText())
-                Text("apps").font(.caption).foregroundStyle(.secondary)
+                Text("apps").font(.caption).foregroundStyle(.quiet)
             }
         }
         .padding(.horizontal, 24)
@@ -77,7 +77,7 @@ struct UninstallerView: View {
     private var appList: some View {
         VStack(spacing: 8) {
             HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                Image(systemName: "magnifyingglass").foregroundStyle(.quiet)
                 TextField("Search apps", text: $model.query)
                     .textFieldStyle(.plain)
                 Picker("Sort", selection: $model.sort) {
@@ -118,7 +118,7 @@ struct UninstallerView: View {
                     Text("Pick an app, or drop one here")
                         .font(.title3.weight(.semibold))
                 }
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.quiet)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
@@ -135,7 +135,7 @@ struct UninstallerView: View {
                     Text(app.name).font(.title3.bold()).lineLimit(1)
                     Text([app.version.map { "Version \($0)" }, app.bundleID].compactMap { $0 }.joined(separator: " · "))
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.quiet)
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }
@@ -161,7 +161,7 @@ struct UninstallerView: View {
                     if model.isLoadingLeftovers {
                         ProgressView().controlSize(.small).frame(maxWidth: .infinity)
                     } else if !model.leftovers.contains(where: \.certain) {
-                        Text("No leftovers found").foregroundStyle(.secondary)
+                        Text("No leftovers found").foregroundStyle(.quiet)
                     }
                     ForEach(model.leftovers.filter(\.certain)) { leftoverRow($0) }
                 } header: {
@@ -176,7 +176,7 @@ struct UninstallerView: View {
                     } footer: {
                         Text("Named after the app or its maker, so they may be shared with its other apps. Check before removing.")
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.quiet)
                     }
                 }
             }
@@ -215,7 +215,7 @@ struct UninstallerView: View {
                     Spacer()
                     Text(model.chosenSize.bytes)
                         .font(.callout)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.quiet)
                         .monospacedDigit()
                         .contentTransition(.numericText())
                 }
@@ -267,7 +267,7 @@ private struct AppRow: View {
             Text(size?.bytes ?? "…")
                 .font(.callout)
                 .monospacedDigit()
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.quiet)
         }
         .padding(.vertical, 2)
     }
@@ -288,7 +288,7 @@ private struct CheckRow: View {
             HStack(spacing: 12) {
                 Image(systemName: on ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
-                    .foregroundStyle(on ? AnyShapeStyle(Color.white) : AnyShapeStyle(.tertiary))
+                    .foregroundStyle(on ? AnyShapeStyle(Color.white) : AnyShapeStyle(.faint))
                     .contentTransition(.symbolEffect(.replace))
                 Image(nsImage: icon)
                     .resizable()
@@ -297,14 +297,14 @@ private struct CheckRow: View {
                     Text(title).lineLimit(1).truncationMode(.middle)
                     Text(subtitle)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.quiet)
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }
                 Spacer(minLength: 6)
                 Text(size?.bytes ?? "…")
                     .monospacedDigit()
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.quiet)
             }
             .contentShape(Rectangle())
         }

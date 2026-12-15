@@ -2,7 +2,7 @@ import AppKit
 import OwnSpaceOrganizer
 import SwiftUI
 
-/// What the organizers did, newest first, with Undo.
+/// What the cleaner and the organizers did, newest first, with Undo.
 struct HistoryView: View {
     @Environment(ActivityModel.self) private var activity
     @State private var undoing: JournalEntry?
@@ -14,7 +14,7 @@ struct HistoryView: View {
         VStack(spacing: 12) {
             ScreenHeader(
                 symbol: Self.symbol, colors: Palette.history, title: "History",
-                subtitle: "Everything Duplicates and the organizers moved, copied or deleted. Undo puts files back where they were."
+                subtitle: "Everything the cleaner, Duplicates and the organizers moved, copied or deleted. Undo puts files back where they were."
             ) {
                 if !activity.history.isEmpty {
                     Button("Clear History…") { clearing = true }
@@ -26,7 +26,7 @@ struct HistoryView: View {
                 if activity.history.isEmpty {
                     EmptyState(
                         symbol: "clock", title: "Nothing yet",
-                        message: "When you move, copy or delete files with Duplicates, Photos, People or File Types, it shows up here."
+                        message: "When you clean caches, or move, copy or delete files with Duplicates, Photos, People or File Types, it shows up here."
                     )
                 } else {
                     List {
@@ -65,18 +65,18 @@ struct HistoryView: View {
                 Text(entry.title).fontWeight(.medium).lineLimit(1)
                 Text(summary(entry))
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.quiet)
                     .lineLimit(1)
             }
             Spacer(minLength: 10)
             Text(entry.date.formatted(.relative(presentation: .named)))
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.quiet)
                 .help(entry.date.formatted(date: .complete, time: .shortened))
             if entry.undone {
                 Text("Undone")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.quiet)
                     .frame(width: 76)
             } else if entry.canUndo {
                 Button("Undo…") { undoing = entry }
@@ -87,7 +87,7 @@ struct HistoryView: View {
             } else {
                 Text("Can’t undo")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.quiet)
                     .frame(width: 76)
                     .help("Files deleted permanently can't be brought back.")
             }

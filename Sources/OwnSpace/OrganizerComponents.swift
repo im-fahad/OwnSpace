@@ -17,9 +17,9 @@ struct ScreenHeader<Trailing: View>: View {
         HStack(spacing: 16) {
             HeroArt(symbol: symbol, colors: colors, size: 56)
             VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(.title2.bold())
+                Text(title).font(.title2.bold()).foregroundStyle(.white)
                 Text(subtitle)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.quiet)
                     .lineLimit(2)
             }
             Spacer(minLength: 12)
@@ -42,7 +42,7 @@ struct HeaderFigure: View {
                 .monospacedDigit()
                 .contentTransition(.numericText())
                 .lineLimit(1)
-            Text(caption).font(.caption).foregroundStyle(.secondary)
+            Text(caption).font(.caption).foregroundStyle(.quiet)
         }
     }
 }
@@ -76,7 +76,7 @@ struct SettingGroup<Content: View>: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title)
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.quiet)
                 .textCase(.uppercase)
             content
         }
@@ -100,7 +100,7 @@ struct FolderField: View {
                 HStack(spacing: 8) {
                     Image(systemName: url.map(\.folderSymbol) ?? "folder.badge.plus")
                     Text(url?.displayPath ?? placeholder)
-                        .foregroundStyle(url == nil ? .secondary : .primary)
+                        .foregroundStyle(url == nil ? AnyShapeStyle(.quiet) : AnyShapeStyle(.primary))
                         .lineLimit(1)
                         .truncationMode(.middle)
                     Spacer(minLength: 0)
@@ -114,7 +114,7 @@ struct FolderField: View {
             .help(url?.path(percentEncoded: false) ?? message)
             if clearable, url != nil {
                 Button { url = nil } label: {
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(.quiet)
                 }
                 .buttonStyle(.plain)
                 .help("Use the default")
@@ -177,7 +177,7 @@ struct ScanControl: View {
                 HStack(alignment: .top) {
                     Text(progressText)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.quiet)
                         .monospacedDigit()
                         .lineLimit(2)
                     Spacer(minLength: 6)
@@ -214,7 +214,7 @@ struct EmptyState: View {
                 .lineLimit(4)
                 .frame(maxWidth: 380)
         }
-        .foregroundStyle(.secondary)
+        .foregroundStyle(.quiet)
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -242,7 +242,7 @@ struct ResultsActionBar<Leading: View>: View {
                         .font(.callout.weight(.semibold))
                         .monospacedDigit()
                         .contentTransition(.numericText())
-                    Text(caption).font(.caption).foregroundStyle(.secondary)
+                    Text(caption).font(.caption).foregroundStyle(.quiet)
                 }
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .trailing)
@@ -290,7 +290,7 @@ struct PlanList: View {
                     if group.operations.count > Self.shownPerFolder {
                         Text("and \(group.operations.count - Self.shownPerFolder) more")
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.quiet)
                     }
                 } label: {
                     HStack(spacing: 10) {
@@ -299,10 +299,10 @@ struct PlanList: View {
                         Spacer(minLength: 8)
                         Text(group.operations.count.formatted())
                             .monospacedDigit()
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.quiet)
                         Text(group.size.bytes)
                             .monospacedDigit()
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.quiet)
                             .frame(minWidth: 72, alignment: .trailing)
                     }
                     .padding(.vertical, 2)
@@ -344,7 +344,7 @@ struct PlanCard<Empty: View>: View {
                             if let destination {
                                 Label(destination.displayPath, systemImage: destination.folderSymbol)
                                     .font(.caption)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(.quiet)
                                     .lineLimit(1)
                                     .truncationMode(.middle)
                                     .help("New folders go here")
@@ -383,15 +383,15 @@ private struct PlanRow: View {
                 Text(operation.source.lastPathComponent).lineLimit(1).truncationMode(.middle)
                 Text(operation.source.deletingLastPathComponent().displayPath)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.quiet)
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
             Spacer(minLength: 8)
             if operation.kind == .copy {
-                Text("copy").font(.caption).foregroundStyle(.secondary)
+                Text("copy").font(.caption).foregroundStyle(.quiet)
             }
-            Text(operation.size.bytes).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+            Text(operation.size.bytes).font(.caption).monospacedDigit().foregroundStyle(.quiet)
         }
         .contextMenu { FileMenu(url: operation.source) }
     }
@@ -500,7 +500,7 @@ struct ActivityOverlay: View {
                 HStack {
                     Text("\(activity.done.formatted()) of \(activity.total.formatted()) files")
                         .font(.callout)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.quiet)
                         .monospacedDigit()
                         .contentTransition(.numericText())
                     Spacer()

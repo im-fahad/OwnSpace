@@ -62,7 +62,7 @@ struct PeopleView: View {
                         Text("Split more")
                     }
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.quiet)
                 }
                 .disabled(!model.hasScanned)
                 Toggle("Show people seen only once", isOn: $model.showSingles)
@@ -73,7 +73,7 @@ struct PeopleView: View {
                 }
                 Text("Grouping is approximate. Give two groups the same name to join them, and open a person to take out faces that aren’t them.")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.quiet)
             }
 
             SettingGroup("Filing") {
@@ -82,7 +82,7 @@ struct PeopleView: View {
                 if model.copyToEveryPerson {
                     Text("The person largest in the photo gets it; everyone else gets a copy.")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.quiet)
                 }
                 KindPicker(kind: $model.kind)
                 FolderField(
@@ -203,7 +203,7 @@ private struct PersonCard: View {
 
             Text(group.photoCount.counted("photo"))
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.quiet)
         }
         .padding(10)
         .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -240,12 +240,12 @@ private struct PersonSheet: View {
                             .onSubmit { model.rename(id, to: draft) }
                         Text("\(group.faces.count.counted("face")) in \(group.photoCount.counted("photo"))")
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.quiet)
                     }
                 }
                 Text("Right-click a face that isn’t \(group.title) to take it out or give it to someone else.")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.quiet)
                 ScrollView {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 76), spacing: 10)], spacing: 10) {
                         ForEach(group.faces) { face in
@@ -271,7 +271,7 @@ private struct PersonSheet: View {
                 .onAppear { draft = group.name }
             } else {
                 // Joined with another person by name, or regrouped.
-                Text("This person changed.").foregroundStyle(.secondary)
+                Text("This person changed.").foregroundStyle(.quiet)
                 Button("Close") { dismiss() }.keyboardShortcut(.defaultAction)
             }
         }

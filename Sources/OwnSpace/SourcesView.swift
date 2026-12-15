@@ -52,7 +52,7 @@ struct SourcesView: View {
                 if model.found.isEmpty {
                     Text("Each phone or camera gets a folder, and so do WhatsApp, Facebook, Messenger, Telegram, Screenshots, AirDrop and Downloaded. Read a folder to see what is in it.")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.quiet)
                 } else {
                     ForEach(model.found) { found in
                         Toggle(isOn: Binding(get: { model.isIncluded(found) }, set: { model.setIncluded($0, found) })) {
@@ -60,13 +60,13 @@ struct SourcesView: View {
                                 Image(systemName: found.source.symbol).frame(width: 18)
                                 Text(found.id).lineLimit(1).truncationMode(.middle)
                                 Spacer(minLength: 4)
-                                Text(found.count.formatted()).foregroundStyle(.secondary).monospacedDigit()
+                                Text(found.count.formatted()).foregroundStyle(.quiet).monospacedDigit()
                             }
                         }
                     }
                     Text("Files of the sources you leave unticked stay where they are.")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.quiet)
                 }
             }
 

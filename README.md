@@ -10,15 +10,27 @@ No account, no subscription, no network access. Everything happens on your Mac.
 
 | Category | Where |
 |---|---|
-| App caches | `~/Library/Caches` |
-| Logs | `~/Library/Logs` |
-| Xcode | DerivedData, Archives, Products, iOS and watchOS DeviceSupport |
+| App caches | `~/Library/Caches`, except Apple's own |
+| Logs | `~/Library/Logs`, files more than a week old |
+| Xcode | DerivedData and Products. Archives and iOS and watchOS DeviceSupport only when you tick them |
 | Simulators | `~/Library/Developer/CoreSimulator/Caches` (your simulators stay) |
-| Package caches | npm, pnpm, Gradle, `~/.cache` |
+| Package caches | npm, pnpm, Gradle, and caches of known tools in `~/.cache`, such as uv, puppeteer and pre-commit |
 | Trash | `~/.Trash` |
 
-Every item is moved to the Trash, so you can put it back. Only items already in the Trash are
-deleted for good. The cleaner never touches anything outside the folders above.
+Smart Scan cleans all of these except the Trash in one go. It leaves out what needs a look, which
+is listed with a warning for you to tick yourself:
+
+- caches and logs of apps that are open, and Xcode's files while Xcode is open
+- Xcode archives, which can't be made again, and device support, which takes a while to copy back
+
+How the cleaner keeps your files safe:
+
+- Sizes are what you get back. Package managers such as pnpm and uv share files between their cache and your projects, and the shared part stays on disk as long as a project uses it, so it isn't counted.
+- Everything goes to the Trash, and History can put it back. Only items already in the Trash are deleted for good, and OwnSpace asks first.
+- It never touches anything outside the folders above, and leaves Apple's caches to macOS.
+- Some apps keep your work in their cache folder. JetBrains' Local History and Poetry's virtual environments stay when OwnSpace cleans those folders.
+- In `~/.cache` it lists only caches of known tools, because other tools keep checkouts, downloaded models or sign-ins there.
+- Clean takes only what is ticked on the screen you are on.
 
 ## Duplicates and organizing
 
@@ -31,7 +43,7 @@ These work only in folders you choose, on your Mac or on an external drive.
 | By Source | Files photos, or any files, into a folder for where they came from: the phone or camera that took them, WhatsApp, Facebook, Messenger, Telegram, Screenshots, AirDrop or Downloaded. It reads the photo itself, the names apps give their files, and what macOS noted when the file arrived. |
 | People | Finds faces with Apple's Vision framework, on your Mac, and groups the ones that look alike. Name the people you want, join groups by giving them the same name, take out faces that don't belong, then file each person's photos into `People/<Name>`. Grouping is approximate, so check each person before filing. |
 | File Types | Tidies a folder such as Downloads into Documents, Images, Installers, Archives and more. |
-| History | Lists every change these screens made, with Undo. |
+| History | Lists every change the cleaner and these screens made, with Undo. |
 
 How they keep your files safe:
 
@@ -53,8 +65,9 @@ scripts/build-app.sh        # build dist/OwnSpace.app, ad-hoc signed
 
 ## Full Disk Access
 
-Some folders, such as the Trash, are readable only with Full Disk Access. OwnSpace shows a link
-when it hits one. Turn it on in System Settings → Privacy & Security → Full Disk Access.
+Some folders, such as the Trash, are readable only with Full Disk Access. OwnSpace says "Needs
+access" where it hits one, with a button that opens System Settings → Privacy & Security → Full
+Disk Access.
 
 ## License
 

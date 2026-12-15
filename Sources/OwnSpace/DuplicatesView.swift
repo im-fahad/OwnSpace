@@ -44,7 +44,7 @@ struct DuplicatesView: View {
                         Text(folder.displayPath).lineLimit(1).truncationMode(.middle)
                         Spacer(minLength: 4)
                         Button { model.remove(folder) } label: {
-                            Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                            Image(systemName: "xmark.circle.fill").foregroundStyle(.quiet)
                         }
                         .buttonStyle(.plain)
                         .help("Remove")
@@ -63,7 +63,7 @@ struct DuplicatesView: View {
                 .controlSize(.small)
                 Text("Add folders on your Mac and on external drives to find copies across them. You can drop folders here too.")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.quiet)
                 if let problem = model.folderProblem { WarningLabel(problem) }
             }
 
@@ -87,7 +87,7 @@ struct DuplicatesView: View {
                 }
                 Text("Copies in the preferred folder are kept first. Click any copy in the list to keep that one instead.")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.quiet)
             }
 
             ScanControl(
@@ -153,14 +153,14 @@ struct DuplicatesView: View {
                 .labelsHidden()
                 .help("Include this group")
             Text("\(group.files.count) copies").fontWeight(.semibold)
-            Text("· \(group.size.bytes) each").foregroundStyle(.secondary)
+            Text("· \(group.size.bytes) each").foregroundStyle(.quiet)
             if group.spansDrives {
                 Label("on different drives", systemImage: "externaldrive")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.quiet)
             }
             Spacer()
-            Text("\(group.wastedBytes.bytes) extra").foregroundStyle(.secondary).monospacedDigit()
+            Text("\(group.wastedBytes.bytes) extra").foregroundStyle(.quiet).monospacedDigit()
         }
         .font(.callout)
         .textCase(nil)
@@ -177,14 +177,14 @@ struct DuplicatesView: View {
             HStack(spacing: 12) {
                 Image(systemName: kept ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
-                    .foregroundStyle(kept ? AnyShapeStyle(Color.white) : AnyShapeStyle(.tertiary))
+                    .foregroundStyle(kept ? AnyShapeStyle(Color.white) : AnyShapeStyle(.faint))
                     .contentTransition(.symbolEffect(.replace))
                 FileThumbnail(url: file.url, side: 30)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(file.name).lineLimit(1).truncationMode(.middle)
                     Text(place)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.quiet)
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }
@@ -192,7 +192,7 @@ struct DuplicatesView: View {
                 if let modified = file.modified {
                     Text(modified.formatted(date: .abbreviated, time: .omitted))
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.quiet)
                 }
                 Text(kept ? "Keep" : model.action.verb)
                     .font(.caption.weight(.semibold))
